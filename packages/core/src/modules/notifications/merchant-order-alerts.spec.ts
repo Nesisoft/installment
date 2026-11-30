@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { MerchantOrderAlerts, type MerchantOrderAlert } from './merchant-order-alerts.service';
 import { renderNotification } from './notification-templates';
+import type { SendNotificationInput } from './notification.service';
 
 const alert: MerchantOrderAlert = {
   merchantId: 'm-1',
@@ -20,7 +21,10 @@ function setup(opts: { sent: number; noDevices?: boolean; phone?: string | null 
     })),
   };
   const sms = {
-    send: vi.fn(async () => ({ status: 'queued' as const, notification: {} as never })),
+    send: vi.fn(async (_input: SendNotificationInput) => ({
+      status: 'queued' as const,
+      notification: {} as never,
+    })),
   };
   const merchants = {
     get: vi.fn(async () => ({ phone: opts.phone === undefined ? '+233244555555' : opts.phone })),
@@ -79,7 +83,7 @@ describe('MerchantOrderAlerts', () => {
       ...alert,
       itemSummary: 'Hand-woven Bonwire Kente Cloth, full piece, gold and green, and 4 more items',
     });
-    const vars = (sms.send.mock.calls[0]![0] as { variables: Record<string, string> }).variables;
+    const vars = sms.send.mock.calls[0]![0].variables;
     expect(vars.items!.length).toBeLessThanOrEqual(40);
     // ASCII, so the message stays in the GSM-7 alphabet and bills as one SMS.
     expect(vars.items!.endsWith('...')).toBe(true);
