@@ -2951,6 +2951,22 @@
         ]
       }
     },
+    "/storefront/support": {
+      "get": {
+        "description": "Each field is null when the deployment has not set it.",
+        "operationId": "SupportController_support",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Support contacts and the seller website, for the Help screens",
+        "tags": [
+          "storefront"
+        ]
+      }
+    },
     "/admin/customers": {
       "post": {
         "operationId": "CustomersController_register",
@@ -9183,6 +9199,36 @@
         ]
       }
     },
+    "/me/plans/{id}/statement.html": {
+      "get": {
+        "description": "The schedule and every payment, as a page to print or save as a PDF.",
+        "operationId": "MeController_statementHtml",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Printable statement for one of the customer’s own plans",
+        "tags": [
+          "me"
+        ]
+      }
+    },
     "/me/installments/{scheduleId}/receipt": {
       "get": {
         "operationId": "MeController_receipt",
@@ -9848,6 +9894,64 @@
             "bearer": []
           }
         ],
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/me/orders/{id}/receipt": {
+      "get": {
+        "operationId": "MeCommerceController_orderReceipt",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Receipt for one of my orders paid in full",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/me/orders/{id}/receipt.html": {
+      "get": {
+        "operationId": "MeCommerceController_orderReceiptHtml",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Printable receipt for one of my orders paid in full",
         "tags": [
           "me"
         ]
