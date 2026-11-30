@@ -12,7 +12,8 @@ export default defineConfig({
     globalSetup: ['./vitest.integration.global.ts'],
     setupFiles: ['./vitest.integration.setup.ts'],
     pool: 'forks',
-    poolOptions: { forks: { minForks: WORKERS, maxForks: WORKERS } },
+    // One worker per provisioned database: VITEST_POOL_ID runs 1..maxWorkers.
+    maxWorkers: WORKERS,
     // Workers are separate processes, so the namespace has to reach them here
     // as well as in globalSetup.
     env: { VITEST_DB_NAMESPACE: 'core' },
