@@ -243,6 +243,13 @@ describe.skipIf(!RUN_DB)('CustomerPlansService (integration)', () => {
     expect(receipt.amountPaid).toBe('GHS 250.00');
     expect(receipt.installmentSequence).toBe(1);
     expect(receipt.customerName).toBe('Ama Mensah');
+    // What the shopper reads on paper: the payment by name, the plan by a short
+    // reference, and "of N" counted from the real schedule.
+    const plan = await plans.get(schedule[0]!.customer_plan_id);
+    expect(receipt.paymentLabel).toBe(
+      plan.down_payment_pesewas > 0 ? 'Deposit' : `Instalment 1 of ${schedule.length}`,
+    );
+    expect(receipt.planReference).toBe(plan.id.slice(0, 8).toUpperCase());
   });
 
   it('listDueForAutoDebit picks pending/due rows on or before asOf, skipping paid ones', async () => {
