@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from './zod';
 
 // Mirrors packages/core/src/modules/applications/dto.ts recordDecisionSchema so
 // the admin decision form validates client-side against the same contract.

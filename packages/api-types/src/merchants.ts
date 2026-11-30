@@ -1,4 +1,5 @@
-import { z } from 'zod';
+import { z } from './zod';
+import { withoutDefaults } from './without-defaults';
 
 const BUSINESS_MODELS = ['bnpl', 'layaway', 'hybrid', 'rent_to_own'] as const;
 
@@ -22,8 +23,11 @@ export const createMerchantSchema = z.object({
 });
 export type CreateMerchantInput = z.infer<typeof createMerchantSchema>;
 
-/** A partial patch; NULL on an `*_override` ends the deal. */
-export const updateMerchantSchema = createMerchantSchema.partial();
+/**
+ * A partial patch; NULL on an `*_override` ends the deal. Without the create
+ * defaults, so a field left out is left alone (see withoutDefaults).
+ */
+export const updateMerchantSchema = withoutDefaults(createMerchantSchema).partial();
 export type UpdateMerchantInput = z.infer<typeof updateMerchantSchema>;
 
 export const transitionMerchantSchema = z.object({

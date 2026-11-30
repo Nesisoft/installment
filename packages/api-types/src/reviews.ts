@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from './zod';
 
 // Mirrors packages/commerce/src/modules/catalog/storefront.dto.ts (the write
 // schema) and packages/commerce/src/modules/shopper/reviews.service.ts (the
@@ -40,7 +40,7 @@ export const REVIEW_BODY_MAX = 4_000;
  * the thing is worth more than a blank text box is worth insisting on.
  */
 export const createReviewSchema = z.object({
-  order_item_id: z.string().uuid(),
+  order_item_id: z.guid(),
   rating: z.number().int().min(REVIEW_RATING_MIN).max(REVIEW_RATING_MAX),
   title: z.string().trim().max(REVIEW_TITLE_MAX).optional(),
   body: z.string().trim().max(REVIEW_BODY_MAX).optional(),

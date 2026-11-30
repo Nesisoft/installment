@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from './zod';
 
 const BUSINESS_MODELS = ['bnpl', 'layaway', 'hybrid', 'rent_to_own'] as const;
 

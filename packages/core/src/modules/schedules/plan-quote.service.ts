@@ -9,9 +9,9 @@ const pt = schema.plan_templates;
 export const planQuoteSchema = z.object({
   amount_pesewas: z.number().int().positive(),
   /** Quote one named template, or omit for every template the amount qualifies for. */
-  plan_template_id: z.string().uuid().optional(),
+  plan_template_id: z.guid().optional(),
   /** Restrict to the templates a product actually offers. */
-  plan_template_ids: z.array(z.string().uuid()).max(50).optional(),
+  plan_template_ids: z.array(z.guid()).max(50).optional(),
 });
 export type PlanQuoteInput = z.infer<typeof planQuoteSchema>;
 

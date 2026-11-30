@@ -84,12 +84,26 @@ describe('updateMerchantSchema', () => {
     });
   });
 
-  it('does not reset negotiated terms a patch never mentioned', () => {
-    // A `.default()` that fired inside `.partial()` would write the model-
-    // agnostic 400/500 over a deal on every rename.
-    expect(updateMerchantSchema.parse({ business_name: 'Renamed' })).not.toHaveProperty(
+  it('does not reset terms a patch never mentioned', () => {
+    // Zod 4 applies a `.default()` inside an optional field, so `.partial()`
+    // alone would write the create-time 400/500/bnpl over a merchant's terms
+    // on every rename. withoutDefaults() keeps a field left out, out.
+    const patch = updateMerchantSchema.parse({ business_name: 'Renamed' });
+    for (const field of [
+      'default_business_model',
+      'default_mdr_bps',
+      'default_reserve_bps',
       'mdr_bps_override',
-    );
+    ]) {
+      expect(patch).not.toHaveProperty(field);
+    }
+    expect(updateMerchantSchema.parse({})).toEqual({});
+    // Creating still fills them in.
+    expect(createMerchantSchema.parse(valid)).toMatchObject({
+      default_business_model: 'bnpl',
+      default_mdr_bps: 400,
+      default_reserve_bps: 500,
+    });
   });
 });
 

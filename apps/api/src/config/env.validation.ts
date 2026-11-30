@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /** An optional setting where an empty value (`SUPPORT_EMAIL=`) means "not set", not "invalid". */
-const optionalSetting = <T extends z.ZodTypeAny>(schema: T) =>
+const optionalSetting = <T extends z.ZodType>(schema: T) =>
   z.preprocess(
     (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
     schema.optional(),
@@ -388,7 +388,7 @@ export type Env = z.infer<typeof envSchema>;
 export function validateEnv(config: Record<string, unknown>): Env {
   const parsed = envSchemaChecked.safeParse(config);
   if (!parsed.success) {
-    const details = JSON.stringify(parsed.error.flatten().fieldErrors, null, 2);
+    const details = JSON.stringify(z.flattenError(parsed.error).fieldErrors, null, 2);
     throw new Error(`Invalid environment variables:\n${details}`);
   }
   return parsed.data;

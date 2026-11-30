@@ -23,13 +23,13 @@ export type ProductSort = (typeof PRODUCT_SORTS)[number];
 export const browseProductsSchema = z
   .object({
     q: z.string().trim().max(200).optional(),
-    category_id: z.string().uuid().optional(),
+    category_id: z.guid().optional(),
     category_slug: z
       .string()
       .trim()
       .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
       .optional(),
-    store_id: z.string().uuid().optional(),
+    store_id: z.guid().optional(),
     store_slug: z
       .string()
       .trim()
@@ -104,7 +104,7 @@ export const REVIEW_STATUSES = ['published', 'hidden'] as const;
 export type ReviewStatus = (typeof REVIEW_STATUSES)[number];
 
 export const createReviewSchema = z.object({
-  order_item_id: z.string().uuid(),
+  order_item_id: z.guid(),
   rating: z.number().int().min(1).max(5),
   title: z.string().trim().max(160).optional(),
   body: z.string().trim().max(4000).optional(),
@@ -115,7 +115,7 @@ export const deliveryQuoteSchema = z.object({
   region: z.string().trim().max(120).optional(),
   city: z.string().trim().max(120).optional(),
   /** Quote for an existing address instead of a free-typed place. */
-  address_id: z.string().uuid().optional(),
+  address_id: z.guid().optional(),
 });
 export type DeliveryQuoteInput = z.infer<typeof deliveryQuoteSchema>;
 

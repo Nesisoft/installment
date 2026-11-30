@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from './zod';
 import type {
   CollectionsAction,
   CollectionsCase,
@@ -21,7 +21,7 @@ export const recordActionSchema = z.object({
 });
 export type RecordActionInput = z.infer<typeof recordActionSchema>;
 
-export const assignCaseSchema = z.object({ agent_id: z.string().uuid() });
+export const assignCaseSchema = z.object({ agent_id: z.guid() });
 export type AssignCaseInput = z.infer<typeof assignCaseSchema>;
 
 /** No `restructured` until restructuring exists — see the core schema. */

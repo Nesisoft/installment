@@ -62,7 +62,7 @@ export const updateProfileSchema = updateCustomerSchema.pick({
 
 export const setAutopaySchema = z.object({ enabled: z.boolean() });
 
-export const addWishlistSchema = z.object({ product_id: z.string().uuid() });
+export const addWishlistSchema = z.object({ product_id: z.guid() });
 
 /**
  * The authenticated customer's own view of themselves: profile, credit standing,
