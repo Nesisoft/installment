@@ -313,7 +313,7 @@ function StaffRow({
         </TableCell>
         <TableCell className="text-right">
           {!isSelf && !switching && !resetting && !resettingTotp ? (
-            <div className="flex flex-wrap justify-end gap-2">
+            <div className="flex justify-end gap-2">
               {member.totp_enabled ? (
                 <Button
                   size="sm"

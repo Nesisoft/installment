@@ -168,7 +168,7 @@ function SetUp({ onEnabled }: { onEnabled: (codes: string[]) => void }) {
                 </p>
                 <code
                   aria-label="Setup key"
-                  className="block break-all rounded bg-muted px-2 py-1 font-mono tracking-wider"
+                  className="block rounded bg-muted px-2 py-1 font-mono tracking-wider [word-spacing:0.25em]"
                 >
                   {grouped(setup.secret)}
                 </code>
@@ -191,7 +191,7 @@ function SetUp({ onEnabled }: { onEnabled: (codes: string[]) => void }) {
             }}
             disabled={start.isPending}
           >
-            {start.isPending ? 'Preparing…' : setup ? 'Show a new code' : 'Show the QR code'}
+            {start.isPending ? 'Preparing…' : setup ? 'Show a new QR code' : 'Show the QR code'}
           </Button>
         </CardContent>
       </Card>
