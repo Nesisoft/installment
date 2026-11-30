@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_STARTER_POLICY, ScoringEngine, starterCeilings } from './scoring-engine';
-import { DEFAULT_RULESET } from './rule-library';
+import { DEFAULT_RULESET } from './ruleset';
 import { RULESET_VERSION } from './ruleset';
 import type { FeatureVector, RuleResult, ScoringDecision } from './types';
 
