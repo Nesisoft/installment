@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@installment/mobile-kit';
@@ -16,6 +16,7 @@ import {
 } from '../../src/components';
 import { useProfile } from '../../src/features/account';
 import { usePendingReviews } from '../../src/features/reviews';
+import { useSupportInfo } from '../../src/features/storefront';
 import { useAddresses, useOrders } from '../../src/features/shop';
 import { initials, phoneDisplay, pluralise } from '../../src/lib/format';
 import { deregisterThisHandset } from '../../src/lib/push';
@@ -35,6 +36,8 @@ export default function AccountScreen(): React.ReactElement {
   const orders = useOrders(signedIn);
   const addresses = useAddresses(signedIn);
   const pendingReviews = usePendingReviews(signedIn);
+  const support = useSupportInfo();
+  const sellUrl = support.data?.sell_url ?? null;
 
   if (!signedIn) {
     return (
@@ -63,6 +66,20 @@ export default function AccountScreen(): React.ReactElement {
             style={styles.signedOutCta}
             onPress={() => router.push('/onboarding')}
           />
+          {/* Help is for whoever cannot get in as much as for whoever has. */}
+          <Pressable
+            accessibilityRole="link"
+            onPress={() => router.push('/support')}
+            hitSlop={8}
+            style={styles.signedOutHelp}
+          >
+            <Text variant="small" tone="onDarkMuted" center>
+              Need help?{' '}
+              <Text variant="smallMedium" tone="onDark">
+                Help & support
+              </Text>
+            </Text>
+          </Pressable>
         </View>
       </Screen>
     );
@@ -209,18 +226,32 @@ export default function AccountScreen(): React.ReactElement {
             hint={defaultAddress ? defaultAddress.city : 'None saved'}
             onPress={() => router.push('/addresses')}
           />
-          {/* Inert rather than a button that goes nowhere: neither destination
-              exists yet, and a dead tap is worse than a plain row. */}
-          <MenuRow label="Help & support" hint="Coming soon" />
+          <MenuRow label="Help & support" onPress={() => router.push('/support')} />
+          {/* Inert rather than a button that goes nowhere: there is one
+              language and one currency, and a dead tap is worse than a row. */}
           <MenuRow label="Language & currency" hint="English · GHS" last />
         </Card>
 
+        {/* Was "a seller app is on the way" long after it shipped. Links to the
+            seller website when the deployment says where it is. */}
         <Card style={styles.sell}>
           <Text variant="smallMedium">Sell on Ejua</Text>
           <Text variant="tiny" tone="muted" style={styles.sellBody}>
-            A seller app is on the way. It will let you list a product, take orders and get settled
-            from your phone.
+            Run a shop? Ejua Sell lets you list products, offer instalments, take orders and get
+            paid, in the seller app or on the web.
           </Text>
+          {sellUrl ? (
+            <Pressable
+              accessibilityRole="link"
+              onPress={() => void Linking.openURL(sellUrl)}
+              hitSlop={8}
+              style={styles.sellLink}
+            >
+              <Text variant="smallMedium" tone="accent">
+                Open a shop ›
+              </Text>
+            </Pressable>
+          ) : null}
         </Card>
 
         <SectionLabel style={styles.consentHead}>Your consents</SectionLabel>
@@ -336,6 +367,7 @@ const styles = StyleSheet.create({
   signedOut: { flex: 1, paddingHorizontal: space.xxl, gap: space.lg },
   signedOutBody: { maxWidth: 300 },
   signedOutCta: { marginTop: space.lg },
+  signedOutHelp: { marginTop: space.lg, alignSelf: 'center' },
   trust: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   trustChip: {
     flexDirection: 'row',
@@ -385,6 +417,7 @@ const styles = StyleSheet.create({
   menuLabel: { flex: 1 },
   sell: { gap: 4 },
   sellBody: { marginTop: 2 },
+  sellLink: { marginTop: space.sm, alignSelf: 'flex-start' },
   consentHead: { marginTop: space.sm, marginBottom: 0 },
   consents: { gap: space.md },
   consentRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },

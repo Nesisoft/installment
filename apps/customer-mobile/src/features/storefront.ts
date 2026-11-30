@@ -18,6 +18,7 @@ import type {
   StorefrontProductDetails,
   StorefrontReview,
   StorefrontStore,
+  SupportInfo,
   TrendingTerm,
 } from './types';
 
@@ -289,4 +290,18 @@ export function bestQuote(quotes: PlanQuote[] | undefined): PlanQuote | null {
   return eligible.reduce((best, q) =>
     q.per_installment_pesewas < best.per_installment_pesewas ? q : best,
   );
+}
+
+/**
+ * How to reach Ejua, for Help & support. Served by the API rather than built in,
+ * so a new number reaches every installed app without a release. Each field is
+ * null until the deployment sets it.
+ */
+export function useSupportInfo(): UseQueryResult<SupportInfo> {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['support'],
+    queryFn: async () => (await api.get<SupportInfo>('/storefront/support')).data,
+    staleTime: 30 * 60_000,
+  });
 }

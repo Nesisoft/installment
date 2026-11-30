@@ -33,6 +33,7 @@ export type {
   StorefrontProductDetails,
   StorefrontReview,
   StorefrontStore,
+  SupportInfo,
   StorefrontVariant as ProductVariant,
   TrendingTerm,
   ProductReviewView,
