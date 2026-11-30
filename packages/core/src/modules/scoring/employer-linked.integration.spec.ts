@@ -11,7 +11,8 @@ import { EmployersService } from '../employers/employers.service';
 import { CustomerEmploymentService } from '../employers/customer-employment.service';
 import { PlanTemplatesService } from '../plans/plan-templates.service';
 import { FeatureCollector } from './feature-collector';
-import { ScoringEngine } from './scoring-engine';
+import { DEFAULT_STARTER_POLICY, ScoringEngine } from './scoring-engine';
+import { DEFAULT_RULESET } from './ruleset';
 import type { FeatureVector } from './types';
 
 const RUN_DB = Boolean(process.env.DATABASE_URL);
@@ -39,6 +40,12 @@ describe.skipIf(!RUN_DB)('employer-linked first-timers (integration)', () => {
   const templates = new PlanTemplatesService(db, audit);
   const collector = FeatureCollector.fromDb(db);
   const engine = new ScoringEngine();
+  /** Payroll consent as it was, and as it can be set again once employers remit from salary. */
+  const payrollEngine = new ScoringEngine(
+    DEFAULT_RULESET,
+    { ...DEFAULT_STARTER_POLICY, maxFinancedWithPayrollGhs: 2_000 },
+    { payrollConsentMultiplier: 2 },
+  );
   const ACTOR = { actorId: SYSTEM_ACTORS.SYSTEM, actorType: 'system' as const };
 
   /** Zero deposit, so the order amount IS the financed amount. */
@@ -154,8 +161,8 @@ describe.skipIf(!RUN_DB)('employer-linked first-timers (integration)', () => {
     return collector.collect(customerId, request);
   }
 
-  async function decide(customerId: string, orderAmountGhs: number) {
-    return engine.score(await featuresFor(customerId, orderAmountGhs));
+  async function decide(customerId: string, orderAmountGhs: number, using = engine) {
+    return using.score(await featuresFor(customerId, orderAmountGhs));
   }
 
   // ---------------------------------------------------------- reachability
@@ -243,12 +250,20 @@ describe.skipIf(!RUN_DB)('employer-linked first-timers (integration)', () => {
     expect(decision.approvedLimitGhs).toBe(600);
   });
 
-  it('reaches the payroll ceiling with consent', async () => {
+  it('lends nothing extra for consent by default, while nothing collects through employers', async () => {
     const customerId = await verifiedNewCustomer();
     await employ(customerId, await activeEmployer(), { verify: true, consent: true });
 
-    expect((await decide(customerId, 2_000)).outcome).toBe('approved');
-    expect((await decide(customerId, 2_001)).outcome).not.toBe('approved');
+    expect((await decide(customerId, 750)).outcome).toBe('approved');
+    expect((await decide(customerId, 751)).outcome).not.toBe('approved');
+  });
+
+  it('reaches the payroll ceiling with consent where the policy sets one', async () => {
+    const customerId = await verifiedNewCustomer();
+    await employ(customerId, await activeEmployer(), { verify: true, consent: true });
+
+    expect((await decide(customerId, 2_000, payrollEngine)).outcome).toBe('approved');
+    expect((await decide(customerId, 2_001, payrollEngine)).outcome).not.toBe('approved');
   });
 
   it('holds an unverified link to the base ceiling', async () => {
@@ -321,7 +336,7 @@ describe.skipIf(!RUN_DB)('employer-linked first-timers (integration)', () => {
     const customerId = await verifiedNewCustomer();
     await employ(customerId, await activeEmployer(), { verify: true, consent: true });
 
-    const decision = await decide(customerId, 1_500);
+    const decision = await decide(customerId, 1_500, payrollEngine);
 
     // The band and score stay honest: somebody reading this decision has to be
     // able to see a deliberate appetite rather than a strong file. `unscorable`

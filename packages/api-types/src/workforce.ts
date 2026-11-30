@@ -184,3 +184,21 @@ export interface ResetStaffTotpInput {
 export interface SetUserActiveInput {
   reason: string;
 }
+
+/**
+ * GET /admin/employers/credit-policy: what employment is worth to a limit, as
+ * the scoring engine applies it.
+ */
+export interface EmploymentCreditPolicy {
+  /** The most a first order may finance, in GHS. All 0 when the starter policy is off. */
+  starter_max_financed_ghs: {
+    /** A verified Ghana Card and nothing more. */
+    base: number;
+    /** With a verified job at an active employer. */
+    verified_employer: number;
+    /** With that and payroll-deduction consent. */
+    payroll_consent: number;
+  };
+  /** What payroll consent multiplies a scored customer's limit by, with a verified job. 1: nothing. */
+  payroll_limit_multiplier: number;
+}

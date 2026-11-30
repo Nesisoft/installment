@@ -9,7 +9,8 @@ import {
   type EmploymentVerificationMethod,
 } from '@installment/api-types';
 import { apiErrorMessage } from '@installment/web-kit';
-import { useEmploymentActions } from '../lib/workforce-api';
+import { useEmploymentActions, useEmploymentCreditPolicy } from '../lib/workforce-api';
+import { consentText, verifyText } from '../lib/credit-policy';
 import { formatDate, waitingFor } from '../lib/format';
 
 export const METHOD_LABEL: Record<EmploymentVerificationMethod, string> = {
@@ -49,8 +50,9 @@ type Mode = null | 'verify' | 'unverify' | 'consent' | 'withdraw-consent' | Empl
  * One customer's job at one employer, and everything staff can do to it.
  *
  * Verifying it is what lifts a first-time customer above the base starter
- * limit, and payroll consent lifts it further, so both ask for what was
- * checked rather than being a single button. `show` picks which side of the
+ * limit, and payroll consent may lift it further — how far is the API's credit
+ * policy, which the forms quote — so both ask for what was checked rather than
+ * being a single button. `show` picks which side of the
  * link to name: the employer on a customer's page, the customer elsewhere.
  */
 export function EmploymentLinkRow({
@@ -61,6 +63,7 @@ export function EmploymentLinkRow({
   show: 'customer' | 'employer' | 'both';
 }) {
   const actions = useEmploymentActions(link.id);
+  const creditPolicy = useEmploymentCreditPolicy();
   const [mode, setMode] = useState<Mode>(null);
   const [method, setMethod] = useState<EmploymentVerificationMethod | ''>('');
   const [text, setText] = useState('');
@@ -197,10 +200,7 @@ export function EmploymentLinkRow({
         <form onSubmit={onSubmit} className="space-y-3 rounded-md border border-border p-4">
           {mode === 'verify' ? (
             <>
-              <p className="text-sm">
-                Verifying lets a first-time customer borrow more on their first order while the
-                employer is active. Say how you know.
-              </p>
+              <p className="text-sm">{verifyText(creditPolicy.data)}</p>
               <fieldset className="space-y-2">
                 <legend className="text-sm font-medium">How was the job confirmed?</legend>
                 {EMPLOYMENT_VERIFICATION_METHODS.map((m) => (
@@ -223,12 +223,7 @@ export function EmploymentLinkRow({
               The customer goes back to the base limit for a first order on their next decision.
             </p>
           ) : null}
-          {mode === 'consent' ? (
-            <p className="text-sm">
-              Only with a signed payroll-deduction mandate. It doubles a scored customer&apos;s
-              limit, and with the job verified it raises what a first-time customer may borrow.
-            </p>
-          ) : null}
+          {mode === 'consent' ? <p className="text-sm">{consentText(creditPolicy.data)}</p> : null}
           {transition ? (
             <p className="text-sm">
               {mode === 'leave_employer'

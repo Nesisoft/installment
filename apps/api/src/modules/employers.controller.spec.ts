@@ -9,6 +9,7 @@ import {
   PERMISSIONS,
 } from '@installment/core';
 import { EmployersController } from './employers.controller';
+import { CREDIT_POLICY, type CreditPolicy } from '../core/credit-policy';
 import { PERMISSIONS_KEY } from '../auth/decorators';
 import { DomainExceptionFilter } from '../common/domain-exception.filter';
 
@@ -24,6 +25,14 @@ describe('EmployersController', () => {
   const employers = { listForConsole: vi.fn(), counts: vi.fn(), get: vi.fn() };
   const employment = { listForConsole: vi.fn(), markVerified: vi.fn(), unverify: vi.fn() };
   const ACTOR = { actorId: 'admin-1', actorType: 'admin' };
+  const credit: CreditPolicy = {
+    starter: {
+      maxFinancedGhs: 250,
+      maxFinancedWithEmployerGhs: 750,
+      maxFinancedWithPayrollGhs: 500,
+    },
+    scoredLimits: { payrollConsentMultiplier: 1 },
+  };
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -31,6 +40,7 @@ describe('EmployersController', () => {
       providers: [
         { provide: EmployersService, useValue: employers },
         { provide: CustomerEmploymentService, useValue: employment },
+        { provide: CREDIT_POLICY, useValue: credit },
       ],
     }).compile();
     app = moduleRef.createNestApplication();
@@ -102,5 +112,16 @@ describe('EmployersController', () => {
     for (const m of ['verifyEmployment', 'unverifyEmployment'] as const) {
       expect(perms(m), m).toContain(PERMISSIONS.EMPLOYERS_WRITE);
     }
+  });
+
+  it('tells the console what employment is worth, as the engine applies it', async () => {
+    const res = await request(app.getHttpServer()).get('/admin/employers/credit-policy');
+    expect(res.status).toBe(200);
+    // A payroll tier set below the employer tier is applied as the employer tier.
+    expect(res.body).toEqual({
+      starter_max_financed_ghs: { base: 250, verified_employer: 750, payroll_consent: 750 },
+      payroll_limit_multiplier: 1,
+    });
+    expect(employers.get).not.toHaveBeenCalled();
   });
 });

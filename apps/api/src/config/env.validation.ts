@@ -169,11 +169,23 @@ export const envSchema = z.object({
   /**
    * And when that link also carries payroll-deduction consent.
    *
-   * The largest step, because it is the only tier where repayment does not
-   * depend on the customer choosing to pay: the employer remits from salary
-   * before it reaches them.
+   * Meant as the largest step, the one tier where repayment would not depend
+   * on the customer choosing to pay: the employer remits from salary before it
+   * reaches them. Nothing collects through employers yet, so the default is the
+   * employer tier and consent lends nothing extra. Never applied below the
+   * employer tier. To give consent its weight back once employers remit, raise
+   * this AND CREDIT_PAYROLL_LIMIT_MULTIPLIER: the tier only lifts an order the
+   * band would otherwise refuse or review, and without the multiplier a
+   * first-timer's band limit counter-offers most of what it would allow.
    */
-  CREDIT_STARTER_MAX_FINANCED_PAYROLL_GHS: z.coerce.number().int().min(0).default(2_000),
+  CREDIT_STARTER_MAX_FINANCED_PAYROLL_GHS: z.coerce.number().int().min(0).default(750),
+  /**
+   * What payroll-deduction consent multiplies a scored customer's limit by,
+   * with a verified job at an active employer. 1 (the default) changes nothing
+   * — the employer remittance it would stand for does not exist yet; 2 is what
+   * it used to be. Values below 1 are treated as 1.
+   */
+  CREDIT_PAYROLL_LIMIT_MULTIPLIER: z.coerce.number().min(1).max(3).default(1),
   /**
    * Which push provider actually delivers. `console` logs and delivers
    * nothing — fine locally, and the refinement below refuses it in production,

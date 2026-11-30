@@ -1,5 +1,12 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Query } from '@nestjs/common';
-import { CustomerEmploymentService, EmployersService, PERMISSIONS } from '@installment/core';
+import {
+  CustomerEmploymentService,
+  EmployersService,
+  PERMISSIONS,
+  starterCeilings,
+} from '@installment/core';
+import type { EmploymentCreditPolicy } from '@installment/api-types';
+import { CREDIT_POLICY, type CreditPolicy } from '../core/credit-policy';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, RequirePermissions, type AuthenticatedUser } from '../auth/decorators';
 import { actorOf, numOrUndefined } from '../auth/current-actor';
@@ -24,6 +31,7 @@ export class EmployersController {
   constructor(
     @Inject(EmployersService) private readonly employers: EmployersService,
     @Inject(CustomerEmploymentService) private readonly employment: CustomerEmploymentService,
+    @Inject(CREDIT_POLICY) private readonly credit: CreditPolicy,
   ) {}
 
   @Post()
@@ -63,6 +71,33 @@ export class EmployersController {
   @ApiOperation({ summary: 'How many employers are in each status' })
   counts() {
     return this.employers.counts();
+  }
+
+  /**
+   * What employment is worth to a customer's limit, as the scoring engine
+   * applies it — so the console can tell staff what verifying a job or
+   * recording payroll consent will actually do, rather than a claim that goes
+   * stale when the CREDIT_* settings change.
+   */
+  @Get('credit-policy')
+  @RequirePermissions(PERMISSIONS.EMPLOYERS_READ)
+  @ApiOperation({
+    summary: 'What a verified job and payroll consent do to a customer’s limit',
+    description:
+      'The first-order ceilings in GHS (each at least the one below, as the engine applies ' +
+      'them; all 0 when the starter policy is off) and what payroll consent multiplies a scored ' +
+      "customer's limit by, with a verified job. 1 means consent changes nothing.",
+  })
+  creditPolicy(): EmploymentCreditPolicy {
+    const ceilings = starterCeilings(this.credit.starter);
+    return {
+      starter_max_financed_ghs: {
+        base: ceilings.base,
+        verified_employer: ceilings.verifiedEmployer,
+        payroll_consent: ceilings.payrollConsent,
+      },
+      payroll_limit_multiplier: Math.max(1, this.credit.scoredLimits.payrollConsentMultiplier),
+    };
   }
 
   @Get('employment')

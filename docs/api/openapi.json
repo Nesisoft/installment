@@ -3842,6 +3842,27 @@
         ]
       }
     },
+    "/admin/employers/credit-policy": {
+      "get": {
+        "description": "The first-order ceilings in GHS (each at least the one below, as the engine applies them; all 0 when the starter policy is off) and what payroll consent multiplies a scored customer's limit by, with a verified job. 1 means consent changes nothing.",
+        "operationId": "EmployersController_creditPolicy",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "What a verified job and payroll consent do to a customer’s limit",
+        "tags": [
+          "employers"
+        ]
+      }
+    },
     "/admin/employers/employment": {
       "get": {
         "description": "Filter by `customer_id`, `employer_id`, `status` or `verified=true|false`. With `verified=false` the oldest come first — the verification queue. Answers `{ rows, total }`.",

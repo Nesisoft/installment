@@ -53,14 +53,62 @@ export interface StarterPolicy {
   /**
    * The ceiling when that link also carries payroll-deduction consent.
    *
-   * The step up is larger here than between the first two tiers, because this
-   * is the only tier where repayment does not depend on the customer choosing
-   * to pay: the employer remits from salary before it reaches them. It is the
-   * closest thing to collateral in the whole model, which is also why it needs
-   * the verified link underneath it — consent recorded against an unchecked
+   * Meant as the largest step, because it would be the only tier where
+   * repayment does not depend on the customer choosing to pay: the employer
+   * remits from salary before it reaches them. Which is also why it needs the
+   * verified link underneath it — consent recorded against an unchecked
    * employer collects nothing.
+   *
+   * But nothing collects through an employer yet: repayments come from the
+   * customer's MoMo or card like everyone else's. Until employer remittance
+   * exists the default is the employer tier, so consent lends nothing extra
+   * against a channel that is not there. Never below the employer tier, so a
+   * lower setting cannot make consenting cost a customer.
    */
   maxFinancedWithPayrollGhs: number;
+}
+
+/**
+ * How a scored customer's limit responds to payroll-deduction consent.
+ * Separate from the starter policy: that is a first order; this is every order
+ * after one.
+ */
+export interface ScoredLimitPolicy {
+  /**
+   * What consent multiplies a scored customer's limit by. `1`, the default,
+   * means it changes nothing, for the same reason as the payroll starter tier:
+   * the employer remittance it would stand for does not exist yet. It applies
+   * only with a verified link to an active employer — the starter tiers' rule,
+   * since consent against a job nobody checked collects nothing.
+   */
+  payrollConsentMultiplier: number;
+}
+
+export const DEFAULT_SCORED_LIMIT_POLICY: ScoredLimitPolicy = {
+  payrollConsentMultiplier: 1,
+};
+
+/** What a first order may finance, in GHS, by what has been confirmed — as the engine applies it. */
+export interface StarterCeilings {
+  /** A verified Ghana Card and nothing more. 0 when the starter policy is off. */
+  base: number;
+  /** With a verified job at an active employer. */
+  verifiedEmployer: number;
+  /** With that and payroll-deduction consent. */
+  payrollConsent: number;
+}
+
+/**
+ * The starter tiers as the engine applies them: each at least the one below,
+ * since a policy that left an employed customer worse off than an unemployed
+ * one, or a consenting one worse off than one who did not, would be a
+ * misconfiguration rather than a decision. A base of 0 switches the policy off.
+ */
+export function starterCeilings(policy: StarterPolicy): StarterCeilings {
+  if (policy.maxFinancedGhs <= 0) return { base: 0, verifiedEmployer: 0, payrollConsent: 0 };
+  const verifiedEmployer = Math.max(policy.maxFinancedWithEmployerGhs, policy.maxFinancedGhs);
+  const payrollConsent = Math.max(policy.maxFinancedWithPayrollGhs, verifiedEmployer);
+  return { base: policy.maxFinancedGhs, verifiedEmployer, payrollConsent };
 }
 
 /**
@@ -71,7 +119,8 @@ export interface StarterPolicy {
 export const DEFAULT_STARTER_POLICY: StarterPolicy = {
   maxFinancedGhs: 250,
   maxFinancedWithEmployerGhs: 750,
-  maxFinancedWithPayrollGhs: 2_000,
+  // The employer tier until employers remit from salary (see the field).
+  maxFinancedWithPayrollGhs: 750,
 };
 
 /**
@@ -84,6 +133,7 @@ export class ScoringEngine {
   constructor(
     private readonly ruleset: Ruleset = DEFAULT_RULESET,
     private readonly starter: StarterPolicy = DEFAULT_STARTER_POLICY,
+    private readonly scoredLimits: ScoredLimitPolicy = DEFAULT_SCORED_LIMIT_POLICY,
   ) {}
 
   score(features: FeatureVector, now: Date = new Date()): ScoringDecision {
@@ -229,20 +279,15 @@ export class ScoringEngine {
    * employer itself to be active — a link to a terminated employer records
    * where somebody used to work.
    *
-   * The base tier is checked last so `maxFinancedGhs: 0` still disables the
-   * policy outright, as its documentation promises.
+   * `maxFinancedGhs: 0` still disables the policy outright, as its
+   * documentation promises (starterCeilings).
    */
   private starterCeilingGhs(f: FeatureVector): number {
-    if (this.starter.maxFinancedGhs <= 0) return 0;
-    if (!f.employment.employerLinked || !f.employment.employerVerified) {
-      return this.starter.maxFinancedGhs;
-    }
-    const tier = f.employment.payrollDeductionConsent
-      ? this.starter.maxFinancedWithPayrollGhs
-      : this.starter.maxFinancedWithEmployerGhs;
-    // Never below the base tier: a policy that made an employed customer worse
-    // off than an unemployed one would be a misconfiguration, not a decision.
-    return Math.max(tier, this.starter.maxFinancedGhs);
+    const ceilings = starterCeilings(this.starter);
+    if (!hasVerifiedJob(f)) return ceilings.base;
+    return f.employment.payrollDeductionConsent
+      ? ceilings.payrollConsent
+      : ceilings.verifiedEmployer;
   }
 
   private bandFromScore(s: number): RiskBand {
@@ -254,7 +299,13 @@ export class ScoringEngine {
 
   private computeLimit(band: RiskBand, f: FeatureVector): number {
     const baseLimit = { prime: 5000, near_prime: 2500, subprime: 1000, unscorable: 0 }[band];
-    const employmentMultiplier = f.employment.payrollDeductionConsent ? 2 : 1;
+    // Payroll consent multiplies the limit only as far as the policy says
+    // (1 by default: nothing collects through employers yet), and only with
+    // a verified job — the starter tiers' rule.
+    const employmentMultiplier =
+      f.employment.payrollDeductionConsent && hasVerifiedJob(f)
+        ? Math.max(1, this.scoredLimits.payrollConsentMultiplier)
+        : 1;
     const grossLimit = baseLimit * employmentMultiplier;
     const headroom = grossLimit - f.exposure.outstandingBalanceGhs;
     return Math.max(0, headroom);
@@ -352,4 +403,13 @@ export class ScoringEngine {
       decidedAt: now,
     };
   }
+}
+
+/**
+ * A verified link to an active employer: `employerLinked` is the live link
+ * (the collector requires the employer to be active) and `employerVerified`
+ * the deliberate check that the customer holds the job.
+ */
+function hasVerifiedJob(f: FeatureVector): boolean {
+  return f.employment.employerLinked && f.employment.employerVerified;
 }

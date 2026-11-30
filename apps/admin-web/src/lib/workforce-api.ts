@@ -7,6 +7,7 @@ import type {
   Employer,
   EmployerCounts,
   EmployerSummary,
+  EmploymentCreditPolicy,
   EmploymentRow,
   LinkEmploymentInput,
   ListEmployerSummaryParams,
@@ -115,6 +116,18 @@ export function useTransitionEmployer(id: string) {
 }
 
 // --- Employment links ---------------------------------------------------------
+
+/** What a verified job and payroll consent do to a limit, as the API applies it. */
+export function useEmploymentCreditPolicy() {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['employment-credit-policy'],
+    queryFn: async () =>
+      (await api.get<EmploymentCreditPolicy>('/admin/employers/credit-policy')).data,
+    // Settings change with a redeploy, not while a page is open.
+    staleTime: 10 * 60_000,
+  });
+}
 
 export function useEmployment(params: ListEmploymentParams, enabled = true) {
   const api = useApi();
