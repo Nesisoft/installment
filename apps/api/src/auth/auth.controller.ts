@@ -72,7 +72,10 @@ export class AuthController {
    */
   @Public()
   @Post('login/totp')
-  @RateLimit({ limit: 10, windowSeconds: 300, bucket: 'auth' })
+  // Its own budget, not the sign-in one: every staff sign-in would otherwise
+  // cost two of an office's shared allowance. Guessing is held back per
+  // account instead (five wrong codes), and only after the password.
+  @RateLimit({ limit: 10, windowSeconds: 300, bucket: 'auth-totp' })
   @ApiZodBody(totpLoginSchema)
   @HttpCode(200)
   @ApiOperation({
