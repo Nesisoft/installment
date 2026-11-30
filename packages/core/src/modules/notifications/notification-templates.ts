@@ -32,7 +32,8 @@ export type NotificationTemplateId =
   | 'collections_firm_reminder'
   | 'collections_restriction_warning'
   | 'collections_legal_threat'
-  | 'payout_account_changed';
+  | 'payout_account_changed'
+  | 'merchant_order_placed';
 
 /** A push notification's two halves, as a tray renders them. */
 export interface PushCopy {
@@ -177,6 +178,19 @@ export const NOTIFICATION_TEMPLATES: Record<NotificationTemplateId, TemplateDef>
     push: (v) => ({
       title: 'Payout account changed',
       body: `Payouts now go to ${v.destination} ${v.account}. Not you? Contact support now.`,
+    }),
+  },
+  // To a seller, at the shop phone, when a paid order is waiting and no handset
+  // took the push: a seller working from the website, or whose app was
+  // uninstalled. An order nobody confirms is a buyer left waiting and a sale at
+  // risk of cancellation, so this one goes by SMS when push cannot.
+  merchant_order_placed: {
+    required: ['order', 'items', 'total'],
+    render: (v) =>
+      `New order ${v.order}: ${v.items}, ${v.total}. Open Ejua Sell to confirm it. - ${SIGNOFF}`,
+    push: (v) => ({
+      title: 'New order to confirm',
+      body: `${v.items} · ${v.total}`,
     }),
   },
 };

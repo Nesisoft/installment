@@ -24,6 +24,7 @@ import {
   LedgerService,
   LedgerIntegrityService,
   ManualReviewGhanaCardVerifier,
+  MerchantOrderAlerts,
   MerchantsService,
   OtpService,
   PasswordService,
@@ -343,6 +344,8 @@ export const STORAGE_DRIVER = Symbol('STORAGE_DRIVER');
         audit: AuditLogger,
         fulfilment: FulfilmentService,
         pushNotifier: PushNotifier,
+        notifications: NotificationService,
+        merchants: MerchantsService,
       ) =>
         new OrdersService(
           db,
@@ -354,8 +357,10 @@ export const STORAGE_DRIVER = Symbol('STORAGE_DRIVER');
           fulfilment,
           // Tells the seller an order is waiting. Optional on the service, so
           // the fixtures that predate it stay as they are; wired here because
-          // in a running deployment somebody has to be told.
-          pushNotifier,
+          // in a running deployment somebody has to be told. By push, and by
+          // SMS to the shop phone when no handset took it (a seller on the
+          // website has none).
+          new MerchantOrderAlerts({ push: pushNotifier, sms: notifications, merchants }),
         ),
       inject: [
         DRIZZLE,
@@ -366,6 +371,8 @@ export const STORAGE_DRIVER = Symbol('STORAGE_DRIVER');
         AuditLogger,
         FulfilmentService,
         PushNotifier,
+        NotificationService,
+        MerchantsService,
       ],
     },
     {
