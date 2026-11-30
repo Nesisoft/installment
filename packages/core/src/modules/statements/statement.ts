@@ -175,7 +175,7 @@ export function renderStatementHtml(s: Statement): string {
     .join('');
 
   return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>Installment Statement</title>
+<html lang="en"><head><meta charset="utf-8"><title>Ejua instalment statement</title>
 <style>
   body { font-family: system-ui, sans-serif; color: #1a1a1a; margin: 2rem; }
   h1 { font-size: 1.25rem; }
@@ -184,10 +184,10 @@ export function renderStatementHtml(s: Statement): string {
   th, td { border: 1px solid #ddd; padding: 6px 10px; text-align: left; font-size: 0.9rem; }
   thead th { background: #f5f5f5; }
 </style></head><body>
-<h1>Installment Statement</h1>
+<h1>Ejua instalment statement</h1>
 <div class="meta">
   ${esc(s.customerName)}${s.merchantName ? ` &middot; ${esc(s.merchantName)}` : ''}<br>
-  Plan ${esc(s.planId)} &middot; ${esc(s.businessModel)} &middot; ${esc(s.status)}<br>
+  Plan ${esc(s.planId.slice(0, 8).toUpperCase())} &middot; ${esc(s.status)}<br>
   Generated ${esc(s.generatedAt)}
 </div>
 <table><tbody>${summaryRows}</tbody></table>

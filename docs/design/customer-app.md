@@ -684,7 +684,7 @@ true; one was true and worse than described; one was overstated.
 | "LIMIT LEFT GHS 0.00" to a customer with no limit | **True, and the field to prevent it already existed.** Fixed here |
 | A notification bell opening a tab with no notifications | **True** — it was labelled "Notifications" and pushed `/account`. Removed here |
 | "Deliver to Accra" hard-coded in three places | **True** — `DEFAULT_CITY` in six places, including the home feed, search and trending. Deferred |
-| No pay-early, receipt or statement on Instalments | **True** — `usePayInstallmentLink` exists and calls `POST /me/installments/:id/pay-link`; no screen uses it. Deferred |
+| No pay-early, receipt or statement on Instalments | **True** — `usePayInstallmentLink` exists and calls `POST /me/installments/:id/pay-link`; no screen uses it. Receipts and statements are since built: a receipt on every paid row of My instalments, a printable and CSV statement per plan, and a receipt for orders paid in full (`src/lib/document-export.ts`). Paying ahead of the due date is still deferred |
 | `pickup_hubs` with no write route | **True** — no POST, PATCH, PUT or DELETE anywhere. Deferred |
 | `search_queries.customer_id` written NULL on every row | **True** — deferred, see the prerequisite below |
 | Three of seven `shipments` statuses unreachable | **True.** The CHECK permits seven; the service writes `dispatched`, `out_for_delivery` and `delivered`, and `pending` is the column default — so `in_transit`, `failed` and `returned` are the three. Deferred |

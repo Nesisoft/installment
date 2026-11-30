@@ -32,8 +32,10 @@ import {
   OrderNotFoundError,
   OrderNotPayableError,
   OrderNotCancellableError,
+  OrderReceiptNotAvailableError,
   PickupHubNotFoundError,
 } from './errors';
+import { buildOrderReceipt, type OrderReceipt } from './order-receipt';
 import { assertOrderTransition, type OrderStatus } from './order-state';
 import { FulfilmentService } from '../fulfilment/fulfilment.service';
 
@@ -47,6 +49,16 @@ const addresses = schema.addresses;
 const cp = schema.customer_plans;
 const ap = schema.applications;
 const oe = schema.order_events;
+
+/** Statuses an order reaches only after its payment was taken. */
+const PAID_STATUSES = [
+  'paid',
+  'fulfilling',
+  'shipped',
+  'delivered',
+  'completed',
+  'returned',
+] as const;
 const hubs = schema.pickup_hubs;
 const merch = schema.merchants;
 const st = schema.stores;
@@ -988,6 +1000,59 @@ export class OrdersService {
       .where(eq(oi.order_id, orderId))
       .orderBy(oi.created_at);
     return { ...order, items };
+  }
+
+  /**
+   * The receipt for one of the customer's own orders paid in full.
+   *
+   * Only once the payment has been taken, and only for pay-now orders: an
+   * order paid in instalments has a receipt per payment on its plan instead
+   * (`/me/installments/:id/receipt`), the deposit included. A returned order
+   * keeps its receipt — the payment happened, and the refund is its own record.
+   */
+  async receipt(
+    customerId: string,
+    orderId: string,
+    now: Date = new Date(),
+  ): Promise<OrderReceipt> {
+    const order = await this.get(customerId, orderId);
+    if (order.payment_type !== 'full') {
+      throw new OrderReceiptNotAvailableError(
+        orderId,
+        'each instalment payment has its own receipt',
+      );
+    }
+    if (!(PAID_STATUSES as readonly string[]).includes(order.status)) {
+      throw new OrderReceiptNotAvailableError(orderId, `the order is ${order.status}`);
+    }
+
+    const [paidEvent, store, customer] = await Promise.all([
+      this.db
+        .select({ at: oe.occurred_at })
+        .from(oe)
+        .where(and(eq(oe.order_id, orderId), eq(oe.event_type, 'order.paid')))
+        .orderBy(oe.occurred_at)
+        .limit(1),
+      this.db
+        .select({ name: schema.stores.display_name })
+        .from(schema.stores)
+        .where(eq(schema.stores.id, order.store_id))
+        .limit(1),
+      this.db
+        .select({ first: schema.customers.first_name, last: schema.customers.last_name })
+        .from(schema.customers)
+        .where(eq(schema.customers.id, customerId))
+        .limit(1),
+    ]);
+
+    return buildOrderReceipt({
+      order,
+      items: order.items,
+      customerName: customer[0] ? `${customer[0].first} ${customer[0].last}` : 'Customer',
+      sellerName: store[0]?.name ?? 'Seller',
+      paidAt: paidEvent[0]?.at ?? null,
+      now,
+    });
   }
 
   async listForCustomer(customerId: string): Promise<OrderWithItems[]> {

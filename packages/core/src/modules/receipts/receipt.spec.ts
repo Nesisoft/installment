@@ -6,6 +6,7 @@ const plan = {
   id: 'plan-1',
   status: 'active',
   outstanding_pesewas: 375_000,
+  down_payment_pesewas: 0,
 } as unknown as CustomerPlan;
 
 const installment = {
@@ -60,5 +61,43 @@ describe('renderReceiptHtml', () => {
     expect(html).toContain('GHS 1,250.00');
     expect(html).toContain('A&lt;b&gt; &amp; &quot;co&quot;');
     expect(html).not.toContain('<b>');
+  });
+});
+
+describe('what a receipt calls the payment', () => {
+  const withDeposit = {
+    ...plan,
+    id: '1f3e9a7c-0000-4000-8000-000000000000',
+    down_payment_pesewas: 100_000,
+  } as unknown as CustomerPlan;
+  const row = (sequence_number: number) =>
+    ({ ...installment, sequence_number }) as unknown as InstallmentScheduleRow;
+
+  it('names the deposit, and numbers payments as the shop app does: every row', () => {
+    // "Pay in 4": a deposit and three instalments, four schedule rows; the app
+    // shows the second as "instalment 2 of 4".
+    const label = (n: number) =>
+      buildReceipt({ ...input, plan: withDeposit, installment: row(n), scheduleLength: 4 })
+        .paymentLabel;
+    expect(label(1)).toBe('Deposit · 1 of 4');
+    expect(label(2)).toBe('Instalment 2 of 4');
+    expect(label(4)).toBe('Instalment 4 of 4');
+  });
+
+  it('numbers a plan sold without a deposit the same way, and drops "of N" when unknown', () => {
+    expect(buildReceipt({ ...input, installment: row(1), scheduleLength: 4 }).paymentLabel).toBe(
+      'Instalment 1 of 4',
+    );
+    expect(buildReceipt({ ...input, installment: row(2) }).paymentLabel).toBe('Instalment 2');
+  });
+
+  it('prints a short plan reference, not the internal id', () => {
+    const r = buildReceipt({ ...input, plan: withDeposit, installment: row(2), scheduleLength: 4 });
+    expect(r.planReference).toBe('1F3E9A7C');
+    const html = renderReceiptHtml(r);
+    expect(html).toContain('1F3E9A7C');
+    expect(html).not.toContain(withDeposit.id);
+    expect(html).toContain('Instalment 2 of 4');
+    expect(html).toContain('Ejua payment receipt');
   });
 });
