@@ -347,6 +347,21 @@ export default function OnboardingScreen(): React.ReactElement {
                 By continuing you agree to Ejua's Terms and to a credit check when you choose to pay
                 in instalments.
               </Text>
+              {/* Help is for whoever cannot get in as much as for whoever has:
+                  this is where a signed-out shopper lands. */}
+              <Pressable
+                accessibilityRole="link"
+                onPress={() => router.push('/support')}
+                hitSlop={8}
+                style={styles.help}
+              >
+                <Text variant="tiny" tone="onDarkMuted" center>
+                  Need help?{' '}
+                  <Text variant="tiny" tone="onDark">
+                    Help & support
+                  </Text>
+                </Text>
+              </Pressable>
             </>
           ) : (
             <Pressable
@@ -447,4 +462,5 @@ const styles = StyleSheet.create({
   error: { paddingHorizontal: 2 },
   browse: { alignItems: 'center', paddingVertical: space.md },
   terms: { marginTop: -space.sm },
+  help: { alignSelf: 'center', paddingVertical: space.xs },
 });

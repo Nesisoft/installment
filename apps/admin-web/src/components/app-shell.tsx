@@ -1,4 +1,5 @@
-import { NavLink, Outlet } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { CHANGE_PASSWORD_PATH } from '../pages/change-password';
 import { useAuth } from '@installment/web-kit';
 import { Button, cn } from '@installment/ui';
@@ -14,6 +15,7 @@ import {
   KeyRound,
   LayoutDashboard,
   LogOut,
+  Menu,
   Package,
   PhoneCall,
   Receipt,
@@ -23,6 +25,7 @@ import {
   Store,
   UserCog,
   Users,
+  X,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -65,6 +68,20 @@ export function AppShell() {
   const { logout, session } = useAuth();
   // On a temporary password nothing else would load, so nothing else is offered.
   const nav = session?.mustChangePassword ? [] : NAV;
+  // Below 1024 px the sidebar is hidden; the menu button opens the same links.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const { pathname } = useLocation();
+
+  // Picking a page closes the menu, and so does Escape.
+  useEffect(() => setMenuOpen(false), [pathname]);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
 
   return (
     <div className="flex min-h-screen bg-background">
@@ -97,7 +114,19 @@ export function AppShell() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-14 items-center justify-between border-b border-border bg-card px-4 lg:hidden">
-          <span className="font-semibold text-primary">Admin Console</span>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setMenuOpen((v) => !v)}
+              aria-expanded={menuOpen}
+              aria-controls="mobile-nav"
+              aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+            >
+              {menuOpen ? <X className="size-4" /> : <Menu className="size-4" />}
+            </Button>
+            <span className="font-semibold text-primary">Admin Console</span>
+          </div>
           <div className="flex items-center gap-1">
             <Button variant="ghost" size="sm" asChild>
               <NavLink to={CHANGE_PASSWORD_PATH} aria-label="Change password">
@@ -109,6 +138,20 @@ export function AppShell() {
             </Button>
           </div>
         </header>
+        {menuOpen ? (
+          <nav
+            id="mobile-nav"
+            aria-label="Console"
+            className="grid gap-1 border-b border-border bg-card p-3 sm:grid-cols-2 lg:hidden"
+          >
+            {nav.map(({ to, label, icon: Icon }) => (
+              <NavLink key={to} to={to} end={to === '/'} className={navLinkClass}>
+                <Icon className="size-4" />
+                {label}
+              </NavLink>
+            ))}
+          </nav>
+        ) : null}
         <main className="flex-1 p-4 md:p-8">
           <div className="mx-auto max-w-6xl">
             <Outlet />

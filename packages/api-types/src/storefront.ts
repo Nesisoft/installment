@@ -198,3 +198,19 @@ export interface PlanQuote {
 
 /** Kept so a consumer can narrow on the same union the catalogue uses. */
 export type StorefrontProductStatus = ProductStatus;
+
+/**
+ * GET /storefront/support — how to reach Ejua. Each field is null when the
+ * deployment has not set it; the apps show only what is there.
+ */
+export interface SupportInfo {
+  /** E.164, e.g. +233244123456. */
+  phone: string | null;
+  /** E.164; open as https://wa.me/<digits without +>. */
+  whatsapp: string | null;
+  email: string | null;
+  /** Free text, e.g. "Mon–Sat, 8am–6pm". */
+  hours: string | null;
+  /** The seller website, for "Sell on Ejua". */
+  sell_url: string | null;
+}
