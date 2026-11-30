@@ -95,6 +95,11 @@ describe('push renderings', () => {
       name: 'AKUA BOATENG',
       until: '27 Oct 2026, 19:46 GMT',
     },
+    merchant_order_placed: {
+      order: 'EJ-1042',
+      items: 'Ankara Wrap Dress and 2 more items',
+      total: 'GHS 120.00',
+    },
   };
 
   it('gives every template a push rendering', () => {

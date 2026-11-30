@@ -8,7 +8,9 @@ import {
   CustomerPlansService,
   DevicesService,
   LedgerService,
+  MerchantOrderAlerts,
   MerchantsService,
+  NotificationService,
   PlanTemplatesService,
   PushNotifier,
   SYSTEM_ACTORS,
@@ -293,5 +295,84 @@ describe.skipIf(!RUN_DB)('a placed order notifies the merchant (integration)', (
     );
 
     expect(paid.status).toBe('paid');
+  });
+
+  // --------------------------------------------------- SMS when push cannot
+
+  /** The SMS the aggregator was asked to send. */
+  const texted: { to: string; sender: string; message: string }[] = [];
+  const alertingOrders = new OrdersService(
+    db,
+    inventory,
+    applications,
+    plans,
+    ledger,
+    audit,
+    undefined,
+    new MerchantOrderAlerts({
+      push: new PushNotifier(db, devices, sender),
+      sms: new NotificationService(db, {
+        send: async (m: { to: string; sender: string; message: string }) => {
+          texted.push(m);
+          return { status: 'queued' };
+        },
+      }),
+      merchants,
+    }),
+  );
+
+  async function smsRows(merchantId: string) {
+    return db
+      .select()
+      .from(schema.notifications)
+      .where(
+        and(
+          eq(schema.notifications.recipient_id, merchantId),
+          eq(schema.notifications.channel, 'sms'),
+        ),
+      );
+  }
+
+  it('texts the shop phone when the seller has no handset to push to', async () => {
+    texted.length = 0;
+    const customerId = await freshCustomer();
+    const { merchantId, storeId } = await shopWithHandset(0);
+    const v = await variant(storeId, 8_000, 'Kente Stole');
+    await cart.addItem(customerId, { variant_id: v, quantity: 1 });
+    const [order] = await alertingOrders.checkout(customerId, { payment_type: 'full' }, ACTOR);
+
+    const paid = await alertingOrders.confirmPayment(
+      order!.id,
+      { provider_reference: 'ps_sms_1' },
+      ACTOR,
+    );
+
+    expect(paid.status).toBe('paid');
+    expect(texted).toHaveLength(1);
+    expect(texted[0]!.to).toBe('+233244555555');
+    expect(texted[0]!.message).toContain(`New order ${order!.order_number}: Kente Stole`);
+    expect(texted[0]!.message).toContain('Open Ejua Sell to confirm it');
+    const rows = await smsRows(merchantId);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      recipient_type: 'merchant',
+      template_id: 'merchant_order_placed',
+      to_address: '+233244555555',
+    });
+  });
+
+  it('sends no SMS to a seller whose handset took the push', async () => {
+    texted.length = 0;
+    const customerId = await freshCustomer();
+    const { merchantId, storeId } = await shopWithHandset(1);
+    const v = await variant(storeId, 8_000);
+    await cart.addItem(customerId, { variant_id: v, quantity: 1 });
+    const [order] = await alertingOrders.checkout(customerId, { payment_type: 'full' }, ACTOR);
+
+    await alertingOrders.confirmPayment(order!.id, { provider_reference: 'ps_sms_2' }, ACTOR);
+
+    expect(await pushRows(merchantId)).toHaveLength(1);
+    expect(texted).toHaveLength(0);
+    expect(await smsRows(merchantId)).toHaveLength(0);
   });
 });

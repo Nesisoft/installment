@@ -239,6 +239,7 @@ export {
 } from './modules/payments/verify-runner';
 export * from './modules/notifications/devices.service';
 export * from './modules/notifications/push-notifier.service';
+export * from './modules/notifications/merchant-order-alerts.service';
 export {
   NotificationService,
   type Notification,
