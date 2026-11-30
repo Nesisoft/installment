@@ -11,9 +11,10 @@ export interface Receipt {
   planReference: string;
   installmentSequence: number;
   /**
-   * What this payment was: "Deposit", or "Instalment 2 of 3". Instalments are
-   * counted without the deposit, because that is how the plan was sold —
-   * "pay in 4" is a deposit and three instalments.
+   * What this payment was: "Deposit · 1 of 4", or "Instalment 2 of 4". Counted
+   * over every row of the schedule, deposit included, because that is how the
+   * shop app numbers them ("instalment 2 of 4" under Next payment) and a receipt
+   * that numbered the same payment differently would read as a different one.
    */
   paymentLabel: string;
   amountPaid: string;
@@ -55,15 +56,13 @@ export function buildReceipt(input: ReceiptInput): Receipt {
 }
 
 /**
- * "Deposit" for the first row of a plan sold with one; otherwise the
- * instalment's place among the instalments, counted without the deposit.
+ * The payment's place in the schedule, as the shop app numbers it: every row,
+ * deposit included. The deposit is named as such.
  */
 function paymentLabel(plan: CustomerPlan, sequence: number, scheduleLength?: number): string {
-  const hasDeposit = plan.down_payment_pesewas > 0;
-  if (hasDeposit && sequence === 1) return 'Deposit';
-  const n = hasDeposit ? sequence - 1 : sequence;
-  const of = scheduleLength ? scheduleLength - (hasDeposit ? 1 : 0) : null;
-  return of ? `Instalment ${n} of ${of}` : `Instalment ${n}`;
+  const of = scheduleLength ? ` of ${scheduleLength}` : '';
+  if (plan.down_payment_pesewas > 0 && sequence === 1) return `Deposit · 1${of}`;
+  return `Instalment ${sequence}${of}`;
 }
 
 function esc(value: string): string {

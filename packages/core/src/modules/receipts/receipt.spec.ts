@@ -73,23 +73,18 @@ describe('what a receipt calls the payment', () => {
   const row = (sequence_number: number) =>
     ({ ...installment, sequence_number }) as unknown as InstallmentScheduleRow;
 
-  it('names the deposit, and counts instalments without it', () => {
-    // "Pay in 4": a deposit and three instalments, four schedule rows.
-    expect(
-      buildReceipt({ ...input, plan: withDeposit, installment: row(1), scheduleLength: 4 })
-        .paymentLabel,
-    ).toBe('Deposit');
-    expect(
-      buildReceipt({ ...input, plan: withDeposit, installment: row(2), scheduleLength: 4 })
-        .paymentLabel,
-    ).toBe('Instalment 1 of 3');
-    expect(
-      buildReceipt({ ...input, plan: withDeposit, installment: row(4), scheduleLength: 4 })
-        .paymentLabel,
-    ).toBe('Instalment 3 of 3');
+  it('names the deposit, and numbers payments as the shop app does: every row', () => {
+    // "Pay in 4": a deposit and three instalments, four schedule rows; the app
+    // shows the second as "instalment 2 of 4".
+    const label = (n: number) =>
+      buildReceipt({ ...input, plan: withDeposit, installment: row(n), scheduleLength: 4 })
+        .paymentLabel;
+    expect(label(1)).toBe('Deposit · 1 of 4');
+    expect(label(2)).toBe('Instalment 2 of 4');
+    expect(label(4)).toBe('Instalment 4 of 4');
   });
 
-  it('counts every row on a plan sold without a deposit', () => {
+  it('numbers a plan sold without a deposit the same way, and drops "of N" when unknown', () => {
     expect(buildReceipt({ ...input, installment: row(1), scheduleLength: 4 }).paymentLabel).toBe(
       'Instalment 1 of 4',
     );
@@ -102,7 +97,7 @@ describe('what a receipt calls the payment', () => {
     const html = renderReceiptHtml(r);
     expect(html).toContain('1F3E9A7C');
     expect(html).not.toContain(withDeposit.id);
-    expect(html).toContain('Instalment 1 of 3');
+    expect(html).toContain('Instalment 2 of 4');
     expect(html).toContain('Ejua payment receipt');
   });
 });

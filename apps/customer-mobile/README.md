@@ -299,6 +299,9 @@ What changes in a browser:
   comes back to the same route, which sends the shopper on to the order. The `next` it carries is
   only ever followed to a path inside the app.
 - **Push** is skipped: there is no Expo push token in a browser.
+- **Receipts and statements** open in a new tab, opened on the tap itself so Safari does not block
+  it, to print or save as a PDF; a statement's CSV downloads. On a phone they go to the print
+  dialog and the share sheet (`src/lib/document-export.ts`).
 - **Inactive screens** are hidden, not just painted over: `react-native-screens` is switched on for
   the web in `app/_layout.tsx`, as it is on a phone.
 

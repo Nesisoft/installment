@@ -247,7 +247,9 @@ describe.skipIf(!RUN_DB)('CustomerPlansService (integration)', () => {
     // reference, and "of N" counted from the real schedule.
     const plan = await plans.get(schedule[0]!.customer_plan_id);
     expect(receipt.paymentLabel).toBe(
-      plan.down_payment_pesewas > 0 ? 'Deposit' : `Instalment 1 of ${schedule.length}`,
+      plan.down_payment_pesewas > 0
+        ? `Deposit · 1 of ${schedule.length}`
+        : `Instalment 1 of ${schedule.length}`,
     );
     expect(receipt.planReference).toBe(plan.id.slice(0, 8).toUpperCase());
   });

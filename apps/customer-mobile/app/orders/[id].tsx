@@ -12,6 +12,7 @@ import {
   OrderStatusPill,
   Screen,
   SectionLabel,
+  DocumentLink,
   Text,
 } from '../../src/components';
 import {
@@ -55,6 +56,9 @@ function expectedTail(events: OrderEvent[], fulfilment: 'courier' | 'pickup'): s
  * and the request screen re-checks every rule and names the blocker.
  */
 const RETURNABLE: string[] = ['paid', 'shipped', 'delivered'];
+
+/** Statuses an order reaches only once its payment was taken; mirrors the API's receipt rule. */
+const PAID: string[] = ['paid', 'fulfilling', 'shipped', 'delivered', 'completed', 'returned'];
 
 export default function OrderDetailScreen(): React.ReactElement {
   const params = useLocalSearchParams<{ id?: string | string[] }>();
@@ -302,6 +306,21 @@ export default function OrderDetailScreen(): React.ReactElement {
             </Text>
             <Text variant="price">{ghs(data.total_pesewas)}</Text>
           </View>
+          {/* Paid in full: the one receipt for the order. An instalment
+              order's receipts are per payment, on My instalments. */}
+          {data.payment_type === 'full' && PAID.includes(data.status) ? (
+            <View style={styles.receipt}>
+              <DocumentLink
+                label="View receipt ›"
+                accessibilityLabel="Receipt for this order, to print or save"
+                request={{
+                  path: `/me/orders/${data.id}/receipt`,
+                  format: 'html',
+                  filename: `ejua-receipt-${data.order_number}`,
+                }}
+              />
+            </View>
+          ) : null}
         </Card>
 
         {nextPayment ? (
@@ -408,6 +427,7 @@ function TimelineRow({
 }
 
 const styles = StyleSheet.create({
+  receipt: { alignItems: 'flex-end', marginTop: space.xs },
   body: { padding: space.lg, gap: space.md },
   status: { gap: 4 },
   shipment: { marginTop: space.md, gap: space.sm },

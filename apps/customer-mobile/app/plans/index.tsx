@@ -5,6 +5,7 @@ import { apiErrorMessage, apiErrorStatus, newIdempotencyKey } from '@installment
 import {
   Button,
   Card,
+  DocumentLink,
   EmptyState,
   ErrorState,
   Header,
@@ -312,10 +313,52 @@ function PlanSchedule({
               {shortDate(row.due_date)}
               {row.is_down_payment ? ' · deposit' : ''}
             </Text>
+            {/* Paystack emails receipts to the address on file, and a shopper
+                who signed up by phone has only a stand-in that takes no mail:
+                for them this is the only receipt there is. */}
+            {row.status === 'paid' ? (
+              <DocumentLink
+                label="Receipt"
+                accessibilityLabel={`Receipt for the ${row.is_down_payment ? 'deposit' : `payment due ${shortDate(row.due_date)}`}`}
+                request={{
+                  path: `/me/installments/${row.id}/receipt`,
+                  format: 'html',
+                  filename: `ejua-receipt-${row.id.slice(0, 8)}`,
+                }}
+              />
+            ) : null}
           </View>
           <InstallmentStatusPill status={row.status} overdue={row.is_overdue} />
         </View>
       ))}
+
+      {plan ? (
+        <View style={styles.statement}>
+          <Text variant="tiny" tone="muted">
+            Statement
+          </Text>
+          <View style={styles.statementLinks}>
+            <DocumentLink
+              label="Print or save"
+              accessibilityLabel="Statement for this plan, to print or save"
+              request={{
+                path: `/me/plans/${plan.id}/statement`,
+                format: 'html',
+                filename: `ejua-plan-${plan.id.slice(0, 8).toUpperCase()}`,
+              }}
+            />
+            <DocumentLink
+              label="Download CSV"
+              accessibilityLabel="Statement for this plan, as a spreadsheet file"
+              request={{
+                path: `/me/plans/${plan.id}/statement`,
+                format: 'csv',
+                filename: `ejua-plan-${plan.id.slice(0, 8).toUpperCase()}`,
+              }}
+            />
+          </View>
+        </View>
+      ) : null}
     </Card>
   );
 }
@@ -397,6 +440,18 @@ const styles = StyleSheet.create({
   autopayBody: { marginTop: 2 },
   sectionGap: { marginTop: space.md, marginBottom: 0 },
   schedule: { paddingVertical: space.sm },
+  statement: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.md,
+    paddingHorizontal: space.lg,
+    paddingTop: space.md,
+    marginTop: space.xs,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: color.border,
+  },
+  statementLinks: { flexDirection: 'row', gap: space.lg },
   scheduleHead: {
     paddingHorizontal: space.lg,
     paddingVertical: space.md,

@@ -24,3 +24,4 @@ export {
 export { Sheet } from './Sheet';
 export { StarRating, type StarRatingProps } from './StarRating';
 export { TextArea, type TextAreaProps } from './TextArea';
+export { DocumentLink } from './DocumentLink';

@@ -135,3 +135,18 @@ describe('renderStatementHtml', () => {
     expect(html).not.toContain('<b>'); // raw tag must not leak through
   });
 });
+
+describe('the printable statement', () => {
+  it('names the plan by a short reference, not its internal id or business model', () => {
+    const html = renderStatementHtml(
+      buildStatement({
+        ...input,
+        plan: { ...input.plan, id: '1f3e9a7c-0000-4000-8000-000000000000' } as never,
+      }),
+    );
+    expect(html).toContain('Ejua instalment statement');
+    expect(html).toContain('Plan 1F3E9A7C');
+    expect(html).not.toContain('1f3e9a7c-0000-4000-8000-000000000000');
+    expect(html).not.toContain('bnpl');
+  });
+});
