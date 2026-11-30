@@ -11,7 +11,13 @@ import {
 } from '@installment/ui';
 import type { SalaryBand } from '@installment/api-types';
 import { apiErrorMessage } from '@installment/web-kit';
-import { useEmployerSummary, useEmployment, useLinkEmployment } from '../lib/workforce-api';
+import {
+  useEmployerSummary,
+  useEmployment,
+  useEmploymentCreditPolicy,
+  useLinkEmployment,
+} from '../lib/workforce-api';
+import { employmentCardText } from '../lib/credit-policy';
 import { EmploymentLinkRow } from './employment-link';
 import { ErrorState, LoadingState } from './data-states';
 
@@ -25,6 +31,7 @@ const selectClass = 'flex h-9 w-full rounded-md border border-input bg-backgroun
  */
 export function CustomerEmploymentCard({ customerId }: { customerId: string }) {
   const links = useEmployment({ customer_id: customerId, limit: 50 }, Boolean(customerId));
+  const creditPolicy = useEmploymentCreditPolicy();
   const [adding, setAdding] = useState(false);
 
   return (
@@ -32,10 +39,7 @@ export function CustomerEmploymentCard({ customerId }: { customerId: string }) {
       <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0">
         <div className="space-y-1.5">
           <CardTitle className="text-base">Employment</CardTitle>
-          <CardDescription>
-            A verified job at a live employer raises what this customer may borrow on a first order;
-            payroll consent raises it further. Only their newest link to a live employer counts.
-          </CardDescription>
+          <CardDescription>{employmentCardText(creditPolicy.data)}</CardDescription>
         </div>
         {!adding ? (
           <Button size="sm" variant="outline" onClick={() => setAdding(true)}>

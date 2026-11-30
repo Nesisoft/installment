@@ -283,14 +283,18 @@ out of the build. Struck-through items are settled; the text after each says how
    `apps/customer-mobile/src/theme/tokens.ts` and the reconciliation in
    [`design/customer-app.md`](./design/customer-app.md).
 8. ~~**First-order credit appetite**~~ **Settled by the starter limit** — see Phase 14.
-9. **The payroll tier has no payroll collection.** Payroll-deduction consent lifts a first-time
-   customer to GHS 2,000 and doubles a scored customer's limit, on the premise that the employer
-   remits from salary. Nothing collects through an employer yet — repayments still come from the
-   customer's MoMo or card. Either build employer remittance (payroll files and reconciliation)
-   or lower that tier until it exists.
-10. **Consent without verification.** The doubling in item 9 applies even when the job behind
-    the consent has not been verified; the starter tiers already require verification. Whether
-    the doubling should too is a scoring-policy call (raised in #139).
+9. ~~**The payroll tier has no payroll collection.**~~ **Lowered until it does.** Payroll consent
+   used to lift a first-time customer to GHS 2,000 and double a scored customer's limit, on the
+   premise that the employer remits from salary; nothing collects through an employer yet. The
+   payroll starter tier now equals the employer tier (GHS 750) and the doubling is a setting,
+   `CREDIT_PAYROLL_LIMIT_MULTIPLIER`, at 1. Once employer remittance (payroll files and
+   reconciliation) exists, raise both settings together. One lever still leans on consent: the
+   `score.employer_linked` rule gives it 50 points, which can move a returning customer up a
+   band. Rule settings live in the versioned scoring ruleset, so changing that is a ruleset
+   change, not a deploy setting.
+10. ~~**Consent without verification.**~~ **Settled with item 9.** The multiplier, whenever it is
+    raised again, applies only with a verified job at an active employer, as the starter tiers
+    already did.
 11. **NIA integration** for KYC tier 2 — see Phase 14. Until it lands, every verified Ghana Card
     is a person's review of a scan.
 12. **Past rent-to-own defaults.** Since #134 Ejua carries a rent-to-own default beyond the
@@ -311,8 +315,9 @@ Close out Phase 16 and run the pilot:
 
 1. A test deployment on Render ([`deployment/render.md`](./deployment/render.md)), every app tried
    end to end on Paystack's test keys.
-2. Settle §6 items 9 and 13 before real money moves: the payroll tier lends against a
-   collection channel that does not exist, and the receipt domain is unregistered.
+2. Settle §6 item 13 before real money moves: the receipt domain is unregistered. (Item 9, the
+   payroll tier lending against a collection channel that does not exist, is settled: lowered
+   until employers remit.)
 3. Paystack transfers enabled on the live account — in test mode every payout was refused with
    "You cannot initiate third party payouts as a starter business"
    ([`runbooks/payouts.md`](./runbooks/payouts.md)).

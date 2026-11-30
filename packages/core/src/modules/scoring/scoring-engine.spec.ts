@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ScoringEngine } from './scoring-engine';
+import { DEFAULT_STARTER_POLICY, ScoringEngine, starterCeilings } from './scoring-engine';
+import { DEFAULT_RULESET } from './rule-library';
 import { RULESET_VERSION } from './ruleset';
 import type { FeatureVector, RuleResult, ScoringDecision } from './types';
 
@@ -83,7 +84,8 @@ describe('ScoringEngine — baseline & reproducibility', () => {
     expect(d.outcome).toBe('approved');
     expect(d.score).toBe(1000);
     expect(d.riskBand).toBe('prime');
-    expect(d.approvedLimitGhs).toBe(10_000); // 5000 base × 2 payroll multiplier
+    // 5000 prime base; payroll consent multiplies nothing by default.
+    expect(d.approvedLimitGhs).toBe(5000);
     expect(d.counterOffer).toBeUndefined();
     expect(d.rulesetVersion).toBe(RULESET_VERSION);
     expect(d.rulesFired).toHaveLength(6 + 10 + 2); // gates + score + exposure
@@ -280,9 +282,11 @@ describe('ScoringEngine — bands, limits, outcomes', () => {
     expect(d.outcome).toBe('approved_tier_2');
   });
 
-  it('payroll consent doubles the limit; outstanding balance reduces headroom', () => {
+  it('payroll consent multiplies nothing by default; outstanding balance reduces headroom', () => {
+    // Nothing collects through employers yet, so consent does not raise a
+    // scored customer's limit unless the policy says so.
     const withConsent = engine.score(prime(), NOW);
-    expect(withConsent.approvedLimitGhs).toBe(10_000);
+    expect(withConsent.approvedLimitGhs).toBe(5000);
     const noConsent = engine.score(make({ employment: { payrollDeductionConsent: false } }), NOW);
     // prime base 5000 × 1, employer_linked drops 50 but still prime.
     expect(noConsent.approvedLimitGhs).toBe(5000);
@@ -294,6 +298,23 @@ describe('ScoringEngine — bands, limits, outcomes', () => {
       NOW,
     );
     expect(withBalance.approvedLimitGhs).toBe(3500);
+  });
+
+  it('multiplies by the configured payroll multiplier, but only with a verified job', () => {
+    const doubling = new ScoringEngine(DEFAULT_RULESET, DEFAULT_STARTER_POLICY, {
+      payrollConsentMultiplier: 2,
+    });
+    expect(doubling.score(prime(), NOW).approvedLimitGhs).toBe(10_000);
+    // Consent recorded against a job nobody checked collects nothing.
+    const unverified = make({ employment: { employerVerified: false } });
+    expect(doubling.score(unverified, NOW).approvedLimitGhs).toBe(5000);
+    const noConsent = make({ employment: { payrollDeductionConsent: false } });
+    expect(doubling.score(noConsent, NOW).approvedLimitGhs).toBe(5000);
+    // A multiplier below 1 would make consenting cost the customer: treated as 1.
+    const shrinking = new ScoringEngine(DEFAULT_RULESET, DEFAULT_STARTER_POLICY, {
+      payrollConsentMultiplier: 0.5,
+    });
+    expect(shrinking.score(prime(), NOW).approvedLimitGhs).toBe(5000);
   });
 
   it('order exceeding the limit but ≥50% of it → counter_offer', () => {
@@ -379,5 +400,40 @@ describe('ScoringEngine — custom ruleset seam', () => {
     expect(d.rulesetVersion).toBe('test-v9');
     expect(d.outcome).toBe('declined');
     expect(d.rulesFired).toHaveLength(1);
+  });
+});
+
+describe('starterCeilings', () => {
+  it('lends nothing extra for payroll consent by default', () => {
+    expect(starterCeilings(DEFAULT_STARTER_POLICY)).toEqual({
+      base: 250,
+      verifiedEmployer: 750,
+      payrollConsent: 750,
+    });
+  });
+
+  it('keeps each tier at least the one below it', () => {
+    expect(
+      starterCeilings({
+        maxFinancedGhs: 500,
+        maxFinancedWithEmployerGhs: 100,
+        maxFinancedWithPayrollGhs: 300,
+      }),
+    ).toEqual({ base: 500, verifiedEmployer: 500, payrollConsent: 500 });
+    expect(
+      starterCeilings({
+        maxFinancedGhs: 250,
+        maxFinancedWithEmployerGhs: 750,
+        maxFinancedWithPayrollGhs: 500,
+      }).payrollConsent,
+    ).toBe(750);
+  });
+
+  it('is all zero when the base switches the policy off', () => {
+    expect(starterCeilings({ ...DEFAULT_STARTER_POLICY, maxFinancedGhs: 0 })).toEqual({
+      base: 0,
+      verifiedEmployer: 0,
+      payrollConsent: 0,
+    });
   });
 });

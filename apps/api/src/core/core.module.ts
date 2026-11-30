@@ -103,6 +103,7 @@ import type { Env } from '../config/env.validation';
 import { RedisOtpStore } from './redis-otp-store';
 import { createSmsSender } from './sms-sender.factory';
 import { StandInDomainCheck } from '../config/standin-domain.check';
+import { CREDIT_POLICY, type CreditPolicy } from './credit-policy';
 import { createPushSender } from './push-sender.factory';
 import { BullMqRetryScheduler } from '../workers/bullmq-retry-scheduler';
 import { createDriverFromEnv, resolveMediaBaseUrl } from './storage.factory';
@@ -454,27 +455,36 @@ export const STORAGE_DRIVER = Symbol('STORAGE_DRIVER');
       inject: [DRIZZLE, AuditLogger],
     },
     {
+      // One reading of the CREDIT_* settings, for the engine and for the
+      // console, which shows staff what verifying a job or recording consent
+      // actually does.
+      provide: CREDIT_POLICY,
+      useFactory: (config: ConfigService<Env, true>): CreditPolicy => ({
+        starter: {
+          maxFinancedGhs: config.get('CREDIT_STARTER_MAX_FINANCED_GHS', { infer: true }),
+          maxFinancedWithEmployerGhs: config.get('CREDIT_STARTER_MAX_FINANCED_EMPLOYER_GHS', {
+            infer: true,
+          }),
+          maxFinancedWithPayrollGhs: config.get('CREDIT_STARTER_MAX_FINANCED_PAYROLL_GHS', {
+            infer: true,
+          }),
+        },
+        scoredLimits: {
+          payrollConsentMultiplier: config.get('CREDIT_PAYROLL_LIMIT_MULTIPLIER', { infer: true }),
+        },
+      }),
+      inject: [ConfigService],
+    },
+    {
       provide: ScoringService,
-      useFactory: (
-        db: Database,
-        applications: ApplicationsService,
-        config: ConfigService<Env, true>,
-      ) =>
+      useFactory: (db: Database, applications: ApplicationsService, credit: CreditPolicy) =>
         new ScoringService(
           db,
           FeatureCollector.fromDb(db),
-          new ScoringEngine(DEFAULT_RULESET, {
-            maxFinancedGhs: config.get('CREDIT_STARTER_MAX_FINANCED_GHS', { infer: true }),
-            maxFinancedWithEmployerGhs: config.get('CREDIT_STARTER_MAX_FINANCED_EMPLOYER_GHS', {
-              infer: true,
-            }),
-            maxFinancedWithPayrollGhs: config.get('CREDIT_STARTER_MAX_FINANCED_PAYROLL_GHS', {
-              infer: true,
-            }),
-          }),
+          new ScoringEngine(DEFAULT_RULESET, credit.starter, credit.scoredLimits),
           applications,
         ),
-      inject: [DRIZZLE, ApplicationsService, ConfigService],
+      inject: [DRIZZLE, ApplicationsService, CREDIT_POLICY],
     },
     {
       provide: RulesetLoader,
@@ -948,6 +958,7 @@ export const STORAGE_DRIVER = Symbol('STORAGE_DRIVER');
     },
   ],
   exports: [
+    CREDIT_POLICY,
     OpsMetricsService,
     AuditLogger,
     PasswordService,

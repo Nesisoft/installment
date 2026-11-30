@@ -5,6 +5,18 @@ import type { FeatureVector } from './types';
 
 const NOW = new Date('2026-09-03T00:00:00.000Z');
 const engine = new ScoringEngine();
+/**
+ * Payroll consent as it was, and as it can be set again once employers remit
+ * from salary: the GHS 2,000 first-order tier and the doubled band limit. Both,
+ * because the tier only applies to an order the band would otherwise refuse or
+ * review — a counter-offer is never upgraded — and without the doubling a
+ * subprime first-timer's 1,000 limit counter-offers anything up to 2,000.
+ */
+const payrollEngine = new ScoringEngine(
+  DEFAULT_RULESET,
+  { ...DEFAULT_STARTER_POLICY, maxFinancedWithPayrollGhs: 2_000 },
+  { payrollConsentMultiplier: 2 },
+);
 
 /**
  * The employment tiers of the starter policy.
@@ -148,12 +160,28 @@ describe('employer-linked first-timers', () => {
       expect(over.outcome).not.toBe('approved');
     });
 
-    it('raises payroll-deduction consent to the payroll ceiling', () => {
+    it('lends nothing extra for payroll consent by default', () => {
+      // Nothing collects through an employer yet, so consent stays at the
+      // employer tier rather than lending against a channel that is not there.
       const at = engine.score(
-        newShopper({ employment: withPayroll, request: { orderAmountGhs: 2_000 } }),
+        newShopper({ employment: withPayroll, request: { orderAmountGhs: 750 } }),
         NOW,
       );
       const over = engine.score(
+        newShopper({ employment: withPayroll, request: { orderAmountGhs: 751 } }),
+        NOW,
+      );
+
+      expect(at.outcome).toBe('approved');
+      expect(over.outcome).not.toBe('approved');
+    });
+
+    it('raises payroll-deduction consent to the payroll ceiling where the policy sets one', () => {
+      const at = payrollEngine.score(
+        newShopper({ employment: withPayroll, request: { orderAmountGhs: 2_000 } }),
+        NOW,
+      );
+      const over = payrollEngine.score(
         newShopper({ employment: withPayroll, request: { orderAmountGhs: 2_001 } }),
         NOW,
       );
@@ -310,6 +338,23 @@ describe('employer-linked first-timers', () => {
       ).toBe('approved');
     });
 
+    it('never puts a consenting customer below the employer tier', () => {
+      // A payroll tier set lower than the employer tier would make recording
+      // consent cost the customer: the employer tier holds instead.
+      const lowered = new ScoringEngine(DEFAULT_RULESET, {
+        maxFinancedGhs: 250,
+        maxFinancedWithEmployerGhs: 750,
+        maxFinancedWithPayrollGhs: 500,
+      });
+
+      expect(
+        lowered.score(
+          newShopper({ employment: withPayroll, request: { orderAmountGhs: 750 } }),
+          NOW,
+        ).outcome,
+      ).toBe('approved');
+    });
+
     it('leaves a customer the score already decides untouched', () => {
       const scored = newShopper({
         repayment: { completedPlansCount: 3, onTimePaymentRate: 1, consecutiveOnTime: 9 },
@@ -336,7 +381,7 @@ describe('employer-linked first-timers', () => {
     it('reports the real band and score, not a flattering one', () => {
       // An analyst reading this has to see a deliberate appetite rather than a
       // creditworthy applicant: the score is still well below prime.
-      const d = engine.score(
+      const d = payrollEngine.score(
         newShopper({ employment: withPayroll, request: { orderAmountGhs: 1_500 } }),
         NOW,
       );
@@ -347,7 +392,7 @@ describe('employer-linked first-timers', () => {
     });
 
     it('approves the order rather than opening a line to spend against', () => {
-      const d = engine.score(
+      const d = payrollEngine.score(
         newShopper({ employment: withPayroll, request: { orderAmountGhs: 1_500 } }),
         NOW,
       );

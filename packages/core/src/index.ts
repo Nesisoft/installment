@@ -24,7 +24,15 @@ export {
   type RuleBlueprint,
 } from './modules/scoring/rule-library';
 export { RulesetLoader, type RulesetLoaderOptions } from './modules/scoring/ruleset-loader';
-export { ScoringEngine } from './modules/scoring/scoring-engine';
+export {
+  ScoringEngine,
+  starterCeilings,
+  DEFAULT_STARTER_POLICY,
+  DEFAULT_SCORED_LIMIT_POLICY,
+  type StarterPolicy,
+  type StarterCeilings,
+  type ScoredLimitPolicy,
+} from './modules/scoring/scoring-engine';
 export type {
   Collector,
   IdentitySignals,
