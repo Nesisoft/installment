@@ -66,20 +66,6 @@ export default function AccountScreen(): React.ReactElement {
             style={styles.signedOutCta}
             onPress={() => router.push('/onboarding')}
           />
-          {/* Help is for whoever cannot get in as much as for whoever has. */}
-          <Pressable
-            accessibilityRole="link"
-            onPress={() => router.push('/support')}
-            hitSlop={8}
-            style={styles.signedOutHelp}
-          >
-            <Text variant="small" tone="onDarkMuted" center>
-              Need help?{' '}
-              <Text variant="smallMedium" tone="onDark">
-                Help & support
-              </Text>
-            </Text>
-          </Pressable>
         </View>
       </Screen>
     );
@@ -367,7 +353,6 @@ const styles = StyleSheet.create({
   signedOut: { flex: 1, paddingHorizontal: space.xxl, gap: space.lg },
   signedOutBody: { maxWidth: 300 },
   signedOutCta: { marginTop: space.lg },
-  signedOutHelp: { marginTop: space.lg, alignSelf: 'center' },
   trust: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   trustChip: {
     flexDirection: 'row',
