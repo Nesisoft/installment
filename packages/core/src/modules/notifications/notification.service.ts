@@ -87,7 +87,7 @@ export class NotificationService {
   constructor(
     private readonly db: Database,
     private readonly sms: NotificationSmsSender,
-    private readonly senderId = 'Installmt',
+    private readonly senderId = 'Ejua',
     /**
      * Pushes the same message to the customer's handsets, alongside the SMS.
      *

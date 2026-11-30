@@ -19,7 +19,7 @@ describe('renderNotification', () => {
     expect(text).toContain('Hi Ama');
     expect(text).toContain('GHS 250.00');
     expect(text).toContain('MTN wallet 0244000000');
-    expect(text).toContain('- Installment');
+    expect(text).toContain('- Ejua');
   });
 
   it('renders the payment link with the URL', () => {
@@ -104,7 +104,7 @@ describe('push renderings', () => {
 
   it('gives every template a push rendering', () => {
     // Exhaustive rather than a sample: a template without one would reach the
-    // tray as a bare SMS sentence, signed off "- Installment", which reads as a
+    // tray as a bare SMS sentence, signed off "- Ejua", which reads as a
     // broken app rather than a notification.
     for (const id of Object.keys(NOTIFICATION_TEMPLATES) as NotificationTemplateId[]) {
       const copy = renderPushNotification(id, VARS[id]);
@@ -116,8 +116,8 @@ describe('push renderings', () => {
       expect(copy.title.length, id).toBeLessThanOrEqual(48);
       expect(copy.body.length, id).toBeLessThanOrEqual(120);
       // The SMS sign-off is for a channel where the sender is a shortcode.
-      expect(copy.title, id).not.toContain('Installment');
-      expect(copy.body, id).not.toContain(' - Installment');
+      expect(copy.title, id).not.toContain('Ejua');
+      expect(copy.body, id).not.toContain(' - Ejua');
       // "Hi Ama," is right for an SMS out of nowhere and wrong for a
       // notification from an app the customer installed.
       expect(copy.title, id).not.toMatch(/^Hi /);

@@ -113,7 +113,7 @@ function csvRow(fields: (string | number)[]): string {
 /** Renders a statement as CSV (opens directly in Excel / Sheets). */
 export function renderStatementCsv(s: Statement): string {
   const rows: string[] = [
-    csvRow(['Installment Statement']),
+    csvRow(['Ejua instalment statement']),
     csvRow(['Generated', s.generatedAt]),
     csvRow(['Plan', s.planId]),
     csvRow(['Application', s.applicationId]),

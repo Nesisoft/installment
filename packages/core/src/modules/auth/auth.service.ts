@@ -118,7 +118,7 @@ export interface AuthServiceDeps {
   otp: OtpService;
   /** Optional SMS delivery for customer OTP. If absent, OTP is generated but not sent. */
   sms?: SmsSender;
-  /** Registered SMS sender id. Default 'Installmt'. */
+  /** Registered SMS sender id. Default 'Ejua'. */
   smsSenderId?: string;
   /** Override the OTP SMS body. */
   otpMessage?: (code: string) => string;
@@ -206,7 +206,7 @@ const resetMessage = (code: string): string =>
   `If you did not ask for it, ignore this message: your password has not changed.`;
 
 const defaultOtpMessage = (code: string): string =>
-  `Your Installment verification code is ${code}. It expires in 5 minutes.`;
+  `Your Ejua verification code is ${code}. It expires in 5 minutes.`;
 
 /**
  * Authentication for the three actor classes:
@@ -443,7 +443,7 @@ export class AuthService {
     if (this.deps.sms) {
       await this.deps.sms.send({
         to: phone,
-        sender: this.deps.smsSenderId ?? 'Installmt',
+        sender: this.deps.smsSenderId ?? 'Ejua',
         message: (this.deps.otpMessage ?? defaultOtpMessage)(code),
       });
     }
@@ -478,7 +478,7 @@ export class AuthService {
     if (this.deps.sms) {
       await this.deps.sms.send({
         to: phone,
-        sender: this.deps.smsSenderId ?? 'Installmt',
+        sender: this.deps.smsSenderId ?? 'Ejua',
         message: (this.deps.otpMessage ?? defaultOtpMessage)(code),
       });
     }
@@ -590,7 +590,7 @@ export class AuthService {
     if (this.deps.sms) {
       await this.deps.sms.send({
         to: phone,
-        sender: this.deps.smsSenderId ?? 'Installmt',
+        sender: this.deps.smsSenderId ?? 'Ejua',
         message: (this.deps.otpMessage ?? defaultOtpMessage)(code),
       });
     }
@@ -730,7 +730,7 @@ export class AuthService {
     if (this.deps.sms) {
       await this.deps.sms.send({
         to: phone,
-        sender: this.deps.smsSenderId ?? 'Installmt',
+        sender: this.deps.smsSenderId ?? 'Ejua',
         message: resetMessage(code),
       });
     }

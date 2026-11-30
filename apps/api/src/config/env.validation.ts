@@ -201,7 +201,13 @@ export const envSchema = z.object({
    */
   EXPO_ACCESS_TOKEN: z.string().default(''),
   EXPO_PUSH_BASE_URL: z.string().default('https://exp.host'),
-  SMS_SENDER_ID: z.string().default('Installmt'),
+  /**
+   * The sender name texts go out under, when the provider's own sender ID
+   * (HUBTEL_SENDER_ID / ARKESEL_SENDER_ID) is not set — which wins, since
+   * providers deliver only from sender IDs approved on the account. At most 11
+   * characters.
+   */
+  SMS_SENDER_ID: z.string().default('Ejua'),
   // Which SMS provider actually dispatches. `console` logs and delivers
   // nothing — fine locally, catastrophic in production, where customer auth is
   // phone+OTP only and no customer could log in. See the refinement below.

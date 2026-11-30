@@ -24,6 +24,12 @@ export function createSmsSender(config: ConfigService<Env, true>): SmsSender {
   switch (provider) {
     case 'hubtel':
       logger.log('SMS provider: hubtel');
+      warnIfNoApprovedSender(
+        logger,
+        'HUBTEL_SENDER_ID',
+        config.get('HUBTEL_SENDER_ID', { infer: true }),
+        config,
+      );
       return new HubtelSmsClient({
         clientId: config.get('HUBTEL_CLIENT_ID', { infer: true }),
         clientSecret: config.get('HUBTEL_CLIENT_SECRET', { infer: true }),
@@ -33,6 +39,12 @@ export function createSmsSender(config: ConfigService<Env, true>): SmsSender {
       });
     case 'arkesel':
       logger.log('SMS provider: arkesel');
+      warnIfNoApprovedSender(
+        logger,
+        'ARKESEL_SENDER_ID',
+        config.get('ARKESEL_SENDER_ID', { infer: true }),
+        config,
+      );
       return new ArkeselSmsClient({
         apiKey: config.get('ARKESEL_API_KEY', { infer: true }),
         baseUrl: config.get('ARKESEL_BASE_URL', { infer: true }),
@@ -45,4 +57,23 @@ export function createSmsSender(config: ConfigService<Env, true>): SmsSender {
       logger.warn('SMS provider: console — messages are logged, not delivered');
       return new ConsoleSmsSender(config.get('SMS_LOG_BODY', { infer: true }));
   }
+}
+
+/**
+ * Says so at boot when a real provider has no sender ID of its own, because
+ * the texts then go out under SMS_SENDER_ID, and a provider rejects any sender
+ * ID not approved on the account — every sign-in code would fail, one
+ * customer at a time, with nothing louder than a log line per send.
+ */
+function warnIfNoApprovedSender(
+  logger: Logger,
+  key: 'HUBTEL_SENDER_ID' | 'ARKESEL_SENDER_ID',
+  value: string | undefined,
+  config: ConfigService<Env, true>,
+): void {
+  if (value?.trim()) return;
+  logger.warn(
+    `${key} is not set: texts go out as SMS_SENDER_ID "${config.get('SMS_SENDER_ID', { infer: true })}", ` +
+      'which the provider rejects unless that sender ID is approved on the account.',
+  );
 }
