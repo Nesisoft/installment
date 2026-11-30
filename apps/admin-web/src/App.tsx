@@ -33,6 +33,7 @@ import { EmployerDetailPage } from './pages/employers/detail';
 import { EmploymentChecksPage } from './pages/employers/checks';
 import { StaffPage } from './pages/staff';
 import { ChangePasswordPage, CHANGE_PASSWORD_PATH } from './pages/change-password';
+import { TwoStepPage, TWO_STEP_PATH } from './pages/two-step';
 
 export function App() {
   const { isAuthenticated } = useAuth();
@@ -72,6 +73,7 @@ export function App() {
           <Route path="/employment-checks" element={<EmploymentChecksPage />} />
           <Route path="/staff" element={<StaffPage />} />
           <Route path={CHANGE_PASSWORD_PATH} element={<ChangePasswordPage />} />
+          <Route path={TWO_STEP_PATH} element={<TwoStepPage />} />
 
           <Route path="/customers" element={<CustomersListPage />} />
           <Route path="/customers/new" element={<CustomerNewPage />} />

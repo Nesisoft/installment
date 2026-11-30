@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { CHANGE_PASSWORD_PATH } from '../pages/change-password';
+import { TWO_STEP_PATH } from '../pages/two-step';
 import { useAuth } from '@installment/web-kit';
 import { Button, cn } from '@installment/ui';
 import {
@@ -20,6 +21,7 @@ import {
   PhoneCall,
   Receipt,
   ShieldAlert,
+  ShieldCheck,
   ShoppingBag,
   Undo2,
   Store,
@@ -65,9 +67,10 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   );
 
 export function AppShell() {
-  const { logout, session } = useAuth();
-  // On a temporary password nothing else would load, so nothing else is offered.
-  const nav = session?.mustChangePassword ? [] : NAV;
+  const { logout, session, acknowledgeRecoveryCodes } = useAuth();
+  // On a temporary password, or owing two-step set-up, nothing else would
+  // load, so nothing else is offered.
+  const nav = session?.mustChangePassword || session?.mustEnrollTotp ? [] : NAV;
   // Below 1024 px the sidebar is hidden; the menu button opens the same links.
   const [menuOpen, setMenuOpen] = useState(false);
   const { pathname } = useLocation();
@@ -101,6 +104,10 @@ export function AppShell() {
           ))}
         </nav>
         <div className="space-y-1 border-t border-border p-3">
+          <NavLink to={TWO_STEP_PATH} className={navLinkClass}>
+            <ShieldCheck className="size-4" />
+            Two-step sign-in
+          </NavLink>
           <NavLink to={CHANGE_PASSWORD_PATH} className={navLinkClass}>
             <KeyRound className="size-4" />
             Change password
@@ -129,6 +136,11 @@ export function AppShell() {
           </div>
           <div className="flex items-center gap-1">
             <Button variant="ghost" size="sm" asChild>
+              <NavLink to={TWO_STEP_PATH} aria-label="Two-step sign-in">
+                <ShieldCheck className="size-4" />
+              </NavLink>
+            </Button>
+            <Button variant="ghost" size="sm" asChild>
               <NavLink to={CHANGE_PASSWORD_PATH} aria-label="Change password">
                 <KeyRound className="size-4" />
               </NavLink>
@@ -154,6 +166,27 @@ export function AppShell() {
         ) : null}
         <main className="flex-1 p-4 md:p-8">
           <div className="mx-auto max-w-6xl">
+            {session?.recoveryCodesLeft !== undefined && pathname !== TWO_STEP_PATH ? (
+              <div
+                role="status"
+                className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-warning/40 bg-warning/10 px-4 py-3 text-sm"
+              >
+                <span className="flex-1">
+                  {`You signed in with a recovery code. ${session.recoveryCodesLeft} left — `}
+                  {session.recoveryCodesLeft < 3
+                    ? 'get a new set before you run out.'
+                    : 'each works once.'}
+                </span>
+                <div className="flex gap-2">
+                  <Button size="sm" variant="outline" asChild>
+                    <NavLink to={TWO_STEP_PATH}>Get new codes</NavLink>
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={acknowledgeRecoveryCodes}>
+                    Dismiss
+                  </Button>
+                </div>
+              </div>
+            ) : null}
             <Outlet />
           </div>
         </main>

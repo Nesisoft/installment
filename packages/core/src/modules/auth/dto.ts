@@ -34,6 +34,39 @@ export const changePasswordSchema = z
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 
 /**
+ * A code for two-step sign-in: six digits from the authenticator app, or one of
+ * the recovery codes (`xxxx-xxxx`). Spaces are allowed, because apps show the
+ * six digits as two groups of three and people type what they see.
+ */
+const totpOrRecoveryCode = z
+  .string()
+  .trim()
+  .min(6)
+  .max(20)
+  .regex(/^[A-Za-z0-9\s-]+$/, 'Enter the code from your authenticator app');
+
+/** Only the six digits, where a recovery code would make no sense. */
+const totpCode = z
+  .string()
+  .transform((v) => v.replace(/\s/g, ''))
+  .pipe(z.string().regex(/^\d{6}$/, 'Enter the 6-digit code from your authenticator app'));
+
+/** The second step of a sign-in: the ticket the password step gave, and a code. */
+export const totpLoginSchema = z.object({
+  challengeToken: z.string().min(1),
+  code: totpOrRecoveryCode,
+});
+export type TotpLoginInput = z.infer<typeof totpLoginSchema>;
+
+/** Proving the authenticator app has the new secret, to finish setting it up. */
+export const totpConfirmSchema = z.object({ code: totpCode });
+export type TotpConfirmInput = z.infer<typeof totpConfirmSchema>;
+
+/** A fresh set of recovery codes costs a code from the app, so a stolen session cannot take them. */
+export const totpRecoveryCodesSchema = z.object({ code: totpCode });
+export type TotpRecoveryCodesInput = z.infer<typeof totpRecoveryCodesSchema>;
+
+/**
  * A seller who has forgotten their password proves the phone the shop was
  * opened with, then chooses a new one. Three steps, like opening a shop: the
  * code is burned for a short-lived ticket, and the ticket sets the password.

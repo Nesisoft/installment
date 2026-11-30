@@ -602,12 +602,19 @@ export const users = pgTable("users", {
 	token_version: integer().default(0).notNull(),
 	must_change_password: boolean().default(false).notNull(),
 	password_changed_at: timestamp({ withTimezone: true, mode: 'string' }),
+	totp_secret_encrypted: text(),
+	totp_pending_secret_encrypted: text(),
+	totp_enabled_at: timestamp({ withTimezone: true, mode: 'string' }),
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	totp_last_step: bigint({ mode: "number" }),
+	totp_recovery_hashes: text().array().default([""]).notNull(),
 }, (table) => [
 	index("users_active_idx").using("btree", table.is_active.asc().nullsLast().op("bool_ops")).where(sql`(is_active AND (deleted_at IS NULL))`),
 	index("users_user_type_idx").using("btree", table.user_type.asc().nullsLast().op("text_ops")).where(sql`(deleted_at IS NULL)`),
 	unique("users_email_key").on(table.email),
 	unique("users_phone_key").on(table.phone),
 	check("users_token_version_non_negative", sql`token_version >= 0`),
+	check("users_totp_enabled_has_secret", sql`(totp_enabled_at IS NULL) = (totp_secret_encrypted IS NULL)`),
 	check("users_user_type_check", sql`user_type = ANY (ARRAY['system'::text, 'admin'::text, 'agent'::text, 'customer'::text, 'merchant'::text])`),
 ]);
 

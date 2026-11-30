@@ -9,6 +9,18 @@ import type { RateLimitDefaults } from '../common/rate-limit.guard';
 export const LOGIN_FAILURE_LIMIT = 10;
 /** The window, and how long the pause lasts once the limit is reached. */
 export const LOGIN_FAILURE_WINDOW_SECONDS = 15 * 60;
+/**
+ * Wrong two-step codes allowed against one account in the same window. Fewer
+ * than passwords: a six-digit code is a much smaller space to guess, and
+ * whoever is guessing already has the password.
+ */
+export const CODE_FAILURE_LIMIT = 5;
+
+/** What is being counted: wrong passwords against an email, or wrong codes against an account. */
+export type ThrottleKind = 'password' | 'code';
+
+/** The key two-step codes are counted under: the account, since no email is sent with them. */
+export const codeThrottleKey = (userId: string): string => `totp:${userId}`;
 
 /**
  * Counts wrong passwords per account, on top of the per-address limit on the
@@ -42,9 +54,14 @@ export class LoginThrottle {
   ) {}
 
   /** Throws 429, with `Retry-After`, while the account is paused. */
-  async assertAllowed(email: string, res?: Response): Promise<void> {
+  async assertAllowed(
+    email: string,
+    res?: Response,
+    kind: ThrottleKind = 'password',
+  ): Promise<void> {
     if (!this.defaults.enabled) return;
     const key = keyFor(email);
+    const limit = kind === 'code' ? CODE_FAILURE_LIMIT : LOGIN_FAILURE_LIMIT;
     let failures: number;
     try {
       failures = Number((await this.redis.get(key)) ?? 0);
@@ -52,7 +69,7 @@ export class LoginThrottle {
       this.warn(err);
       return;
     }
-    if (failures < LOGIN_FAILURE_LIMIT) return;
+    if (failures < limit) return;
 
     const ttl = await this.redis.ttl(key).catch(() => LOGIN_FAILURE_WINDOW_SECONDS);
     const wait = ttl > 0 ? ttl : LOGIN_FAILURE_WINDOW_SECONDS;
@@ -61,7 +78,7 @@ export class LoginThrottle {
     throw new HttpException(
       {
         error: 'SignInPaused',
-        message: `Too many wrong passwords for this account. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.`,
+        message: `Too many wrong ${kind === 'code' ? 'codes' : 'passwords'} for this account. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.`,
       },
       HttpStatus.TOO_MANY_REQUESTS,
     );

@@ -2,6 +2,8 @@ import { HttpException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import type Redis from 'ioredis';
 import {
+  CODE_FAILURE_LIMIT,
+  codeThrottleKey,
   LOGIN_FAILURE_LIMIT,
   LOGIN_FAILURE_WINDOW_SECONDS,
   LoginThrottle,
@@ -105,5 +107,21 @@ describe('LoginThrottle', () => {
     await expect(
       new LoginThrottle(broken, enabled).assertAllowed('a@shop.gh'),
     ).resolves.toBeUndefined();
+  });
+
+  it('pauses wrong two-step codes sooner, per account, and says codes', async () => {
+    const { redis } = fakeRedis();
+    const throttle = new LoginThrottle(redis, enabled);
+    const key = codeThrottleKey('user-1');
+    expect(CODE_FAILURE_LIMIT).toBeLessThan(LOGIN_FAILURE_LIMIT);
+    for (let i = 0; i < CODE_FAILURE_LIMIT; i++) await throttle.recordFailure(key);
+
+    // Five wrong codes pause the account; five wrong passwords would not.
+    const paused = await throttle.assertAllowed(key, undefined, 'code').catch((e) => e);
+    expect((paused as HttpException).getStatus()).toBe(429);
+    expect(JSON.stringify((paused as HttpException).getResponse())).toMatch(/wrong codes/);
+    await expect(throttle.assertAllowed(key, undefined, 'password')).resolves.toBeUndefined();
+    // Counted apart from the passwords of any email.
+    expect(keyFor(key)).not.toBe(keyFor('user-1'));
   });
 });

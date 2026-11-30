@@ -43,6 +43,12 @@ export const resetStaffPasswordSchema = z.object({
 });
 export type ResetStaffPasswordInput = z.infer<typeof resetStaffPasswordSchema>;
 
+/** An administrator turns a member of staff's two-step sign-in off. Kept on the audit row. */
+export const resetStaffTotpSchema = z.object({
+  reason: z.string().trim().min(3).max(500),
+});
+export type ResetStaffTotpInput = z.infer<typeof resetStaffTotpSchema>;
+
 export const setUserActiveSchema = z.object({
   /** Why the account is being switched off or back on. Kept on the audit row. */
   reason: z.string().trim().min(3).max(500),

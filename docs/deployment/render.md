@@ -375,6 +375,40 @@ change needs only an API restart: the apps read them from the API, so installed 
 without a new release. A Blueprint sync does not prompt for variables added after the service was
 created, so add these in the service's **Environment** page.
 
+### 3.2e Two-step sign-in for staff
+
+The console asks staff for a six-digit code from an authenticator app (Google Authenticator,
+Microsoft Authenticator, Authy) after their password. Two settings on `ejua-api` control it:
+
+- `TOTP_ENCRYPTION_KEY` encrypts each account's secret before it is stored. The Blueprint generates
+  one. If the service was created before this setting existed and a sync does not add it, add it in
+  **Environment**: any random string of 32 characters or more (`openssl rand -base64 48`). Without
+  it two-step sign-in is off and nothing is enforced, and the API logs a warning at boot.
+- `STAFF_TOTP_REQUIRED_FOR` is who must use it: `admins` (the default: anyone holding the admin role),
+  `all`, or `none`. Anyone may turn it on for themselves whatever it says.
+
+Once both are set, an administrator's next sign-in, or next request on a session they already have,
+takes them to **Two-step sign-in** in the console. They scan a QR code, enter the code the app shows,
+and save eight single-use recovery codes. Until then the API grants them nothing.
+
+**Do not change `TOTP_ENCRYPTION_KEY`** once anyone has set two-step sign-in up: the secrets stored
+under the old key become unreadable. Those staff can still sign in with a recovery code, then an
+administrator resets them (**Staff and roles → Reset two-step…**) and they set it up again.
+
+**Lost phone.** A member of staff signs in with a recovery code, or another administrator resets
+their two-step sign-in. If the only administrator has lost both their phone and their codes, reset
+it in the database (Supabase **SQL Editor**), with their email:
+
+```sql
+UPDATE users
+   SET totp_secret_encrypted = NULL, totp_pending_secret_encrypted = NULL,
+       totp_enabled_at = NULL, totp_last_step = NULL, totp_recovery_hashes = '{}',
+       token_version = token_version + 1
+ WHERE email = 'admin@example.com';
+```
+
+They then sign in with their password and set it up again.
+
 ### 3.3 Give the API Supabase's certificate
 
 On `ejua-api`, open **Environment → Secret Files** and add a file named `supabase-ca.crt` with the
@@ -530,6 +564,9 @@ Repeat in `apps/merchant-mobile`. The API side of push is already configured: `P
 | Browser console: CORS error on `r2.cloudflarestorage.com`                                   | The bucket's CORS policy (§1.3) is missing that origin                                                                                    |
 | Browser console: "Refused to load … because it violates the Content Security Policy"        | Something on a site is fetched over plain `http://` or from a script host outside the site. The policy is in `render.yaml` (§3.2c)        |
 | Sign-in answers "Too many wrong passwords for this account"                                 | Ten wrong passwords for that email in 15 minutes pause it for the rest of the window, from any address. Wait, or reset by phone (sellers) |
+| Two-step code always "not right"                                                            | The phone's clock is off. Set it to update automatically. Codes are good for about 30 seconds either side of the current one              |
+| Sign-in answers "Too many wrong codes for this account"                                     | Five wrong two-step codes in 15 minutes pause that account. Wait, or use a recovery code once the pause ends                              |
+| "Codes from an authenticator app cannot be checked on this server just now"                 | `TOTP_ENCRYPTION_KEY` is unset or was changed (§3.2e). Sign in with a recovery code, then have an administrator reset two-step sign-in    |
 | Upload fails with `403 SignatureDoesNotMatch`                                               | Wrong R2 keys or endpoint, or `STORAGE_REGION` isn't `auto`                                                                               |
 | Product photos blank                                                                        | `STORAGE_PUBLIC_URL` unset, or the bucket has no public access (§1.3)                                                                     |
 | One-time code never arrives                                                                 | Check the API logs for the Hubtel response. The sender ID must be one approved on your Hubtel account                                     |

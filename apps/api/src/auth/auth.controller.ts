@@ -1,10 +1,11 @@
 import { Body, Controller, Get, HttpCode, Inject, Post, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { AuthService, InvalidCredentialsError } from '@installment/core';
+import { toString as qrCode } from 'qrcode';
+import { AuthService, InvalidCredentialsError, TotpCodeIncorrectError } from '@installment/core';
 import { CurrentUser, Public, type AuthenticatedUser } from './decorators';
 import { actorOf } from './current-actor';
-import { LoginThrottle } from './login-throttle';
+import { LoginThrottle, codeThrottleKey } from './login-throttle';
 import {
   loginSchema,
   changePasswordSchema,
@@ -21,6 +22,9 @@ import {
   merchantPasswordResetStartSchema,
   merchantPasswordResetVerifyCodeSchema,
   merchantPasswordResetCompleteSchema,
+  totpConfirmSchema,
+  totpLoginSchema,
+  totpRecoveryCodesSchema,
 } from '@installment/core';
 import { ApiZodBody } from '../common/api-zod';
 import { RateLimit } from '../common/rate-limit.decorator';
@@ -47,6 +51,8 @@ export class AuthController {
   // And per account: wrong passwords against one email, from anywhere, pause
   // sign-ins to it for a while (LoginThrottle).
   async login(@Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    // A session, or the ticket for two-step sign-in's second step: neither for a cache.
+    res.setHeader('Cache-Control', 'no-store');
     const email = emailOf(body);
     if (email) await this.throttle.assertAllowed(email, res);
     try {
@@ -57,6 +63,37 @@ export class AuthController {
       if (email && err instanceof InvalidCredentialsError) await this.throttle.recordFailure(email);
       throw err;
     }
+  }
+
+  /**
+   * Two-step sign-in, second step. The password step answered
+   * `{ totpRequired: true, challengeToken }` instead of a session; this trades
+   * the ticket and a code for one.
+   */
+  @Public()
+  @Post('login/totp')
+  // Its own budget, not the sign-in one: every staff sign-in would otherwise
+  // cost two of an office's shared allowance. Guessing is held back per
+  // account instead (five wrong codes), and only after the password.
+  @RateLimit({ limit: 10, windowSeconds: 300, bucket: 'auth-totp' })
+  @ApiZodBody(totpLoginSchema)
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Two-step sign-in: a code for the ticket the password step gave',
+    description:
+      'The code is six digits from the authenticator app, or one of the single-use recovery ' +
+      'codes (`recoveryCodesLeft` then says how many remain). Each app code is accepted once. ' +
+      '400 for a wrong code; 401 for an expired ticket, or one a password change or reset has ' +
+      'voided — sign in again. Wrong codes against one account pause it for 15 minutes after five.',
+  })
+  @ApiBody({ schema: { example: { challengeToken: 'eyJhbGciOi...', code: '123 456' } } })
+  async loginTotp(@Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    res.setHeader('Cache-Control', 'no-store');
+    const token = (body as { challengeToken?: unknown } | null)?.challengeToken;
+    // A malformed body has no account to count against; validation answers it.
+    if (typeof token !== 'string' || !token) return this.auth.completeTotpLogin(body);
+    const userId = this.auth.totpChallengeUser(token);
+    return this.countingWrongCodes(userId, res, () => this.auth.completeTotpLogin(body));
   }
 
   @Public()
@@ -314,6 +351,106 @@ export class AuthController {
     return this.auth.changePassword(user.id, body, actorOf(user));
   }
 
+  // --- Two-step sign-in, for the signed-in account ------------------------------
+  //
+  // Like changing a password, these need a session but no permission: an
+  // account the policy makes set it up holds no permissions until it has.
+
+  @Get('totp')
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Your two-step sign-in: available, on, required, recovery codes left',
+  })
+  totpStatus(@CurrentUser() user: AuthenticatedUser) {
+    return this.auth.getTotpStatus(user.id);
+  }
+
+  @Post('totp/setup')
+  @ApiBearerAuth()
+  @RateLimit({ limit: 10, windowSeconds: 300, bucket: 'auth' })
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Start setting up two-step sign-in',
+    description:
+      'Answers with a new secret, as text and as a QR code (an SVG data URL) for the ' +
+      'authenticator app to scan. Nothing changes until the app proves it has it ' +
+      '(`POST /auth/totp/confirm`); starting again replaces the secret. 409 when the server has ' +
+      'no TOTP_ENCRYPTION_KEY, for a login that is not staff, or when it is already on.',
+  })
+  async totpSetup(
+    @CurrentUser() user: AuthenticatedUser,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    res.setHeader('Cache-Control', 'no-store');
+    const setup = await this.auth.startTotpSetup(user.id);
+    return { ...setup, qrCodeDataUrl: await qrCodeDataUrl(setup.otpauthUrl) };
+  }
+
+  @Post('totp/confirm')
+  @ApiBearerAuth()
+  @RateLimit({ limit: 10, windowSeconds: 300, bucket: 'auth' })
+  @ApiZodBody(totpConfirmSchema)
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Finish setting up two-step sign-in with a code from the app',
+    description:
+      'Turns it on and answers with the eight recovery codes — shown this once, never again — ' +
+      'and a fresh session: every other session for the account stops renewing. 400 for a ' +
+      'wrong code.',
+  })
+  totpConfirm(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    res.setHeader('Cache-Control', 'no-store');
+    return this.auth.confirmTotpSetup(user.id, body, actorOf(user));
+  }
+
+  @Post('totp/recovery-codes')
+  @ApiBearerAuth()
+  @RateLimit({ limit: 10, windowSeconds: 300, bucket: 'auth' })
+  @ApiZodBody(totpRecoveryCodesSchema)
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Replace your recovery codes',
+    description:
+      'Costs a code from the authenticator app, so a session left open cannot take them. The ' +
+      'old codes stop working. Counted with wrong sign-in codes.',
+  })
+  async totpRecoveryCodes(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    res.setHeader('Cache-Control', 'no-store');
+    return this.countingWrongCodes(user.id, res, () =>
+      this.auth.replaceRecoveryCodes(user.id, body, actorOf(user)),
+    );
+  }
+
+  /**
+   * Runs `fn`, counting a wrong two-step code against the account, and refusing
+   * outright while it has had too many (LoginThrottle). Per account, not per
+   * address, since whoever is guessing already has the password.
+   */
+  private async countingWrongCodes<T>(
+    userId: string,
+    res: Response,
+    fn: () => Promise<T>,
+  ): Promise<T> {
+    const key = codeThrottleKey(userId);
+    await this.throttle.assertAllowed(key, res, 'code');
+    try {
+      const result = await fn();
+      await this.throttle.clear(key);
+      return result;
+    } catch (err) {
+      if (err instanceof TotpCodeIncorrectError) await this.throttle.recordFailure(key);
+      throw err;
+    }
+  }
+
   /** Protected by the global JWT guard — echoes the authenticated principal. */
   @Get('me')
   @ApiBearerAuth()
@@ -327,4 +464,10 @@ export class AuthController {
 function emailOf(body: unknown): string | null {
   const email = (body as { email?: unknown } | null)?.email;
   return typeof email === 'string' && email.trim() ? email : null;
+}
+
+/** The QR code an authenticator app scans, as an image the console can show without a library. */
+async function qrCodeDataUrl(otpauthUrl: string): Promise<string> {
+  const svg = await qrCode(otpauthUrl, { type: 'svg', errorCorrectionLevel: 'M', margin: 2 });
+  return `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;
 }

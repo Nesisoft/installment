@@ -17,6 +17,8 @@ export const NAME_STATUS: Record<string, number> = {
   // Not 401: a client reads 401 as the session ending, and someone who mistypes
   // their current password on the change form is still signed in.
   CurrentPasswordIncorrectError: HttpStatus.BAD_REQUEST,
+  // The same for a wrong two-step code: someone setting it up is signed in.
+  TotpCodeIncorrectError: HttpStatus.BAD_REQUEST,
   // 401
   InvalidCredentialsError: HttpStatus.UNAUTHORIZED,
   InvalidOtpError: HttpStatus.UNAUTHORIZED,
@@ -89,6 +91,9 @@ export const NAME_STATUS: Record<string, number> = {
   DuplicateEmploymentError: HttpStatus.CONFLICT,
   EmploymentNotAllowedError: HttpStatus.CONFLICT,
   UserAccessChangeError: HttpStatus.CONFLICT,
+  TotpUnavailableError: HttpStatus.CONFLICT,
+  TotpAlreadyEnabledError: HttpStatus.CONFLICT,
+  TotpSetupNotStartedError: HttpStatus.CONFLICT,
   DuplicateApplicationError: HttpStatus.CONFLICT,
   PlanNotOfferedError: HttpStatus.UNPROCESSABLE_ENTITY,
   IllegalMerchantTransitionError: HttpStatus.CONFLICT,

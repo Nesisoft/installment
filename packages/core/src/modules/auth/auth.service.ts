@@ -1,7 +1,15 @@
 import { PasswordService } from '../../shared/auth/password.service';
-import { JwtService } from '../../shared/auth/jwt.service';
+import { JwtService, TOTP_CHALLENGE_TTL_SECONDS } from '../../shared/auth/jwt.service';
 import { OtpService } from '../../shared/auth/otp.service';
-import { UsersService, type User, type UserActor } from '../users/users.service';
+import { TotpCipher } from '../../shared/auth/totp-cipher';
+import {
+  generateRecoveryCodes,
+  generateTotpSecret,
+  hashRecoveryCode,
+  otpauthUrl,
+  verifyTotp,
+} from '../../shared/auth/totp';
+import { UsersService, STAFF_USER_TYPES, type User, type UserActor } from '../users/users.service';
 import { UserNotFoundError } from '../users/errors';
 import { CustomersService } from '../customers/customers.service';
 import { placeholderEmailFor } from '../customers/placeholder-email';
@@ -24,6 +32,9 @@ import {
   merchantPasswordResetStartSchema,
   merchantPasswordResetVerifyCodeSchema,
   merchantPasswordResetCompleteSchema,
+  totpConfirmSchema,
+  totpLoginSchema,
+  totpRecoveryCodesSchema,
 } from './dto';
 import {
   AccountInactiveError,
@@ -33,6 +44,10 @@ import {
   InvalidTokenError,
   PhoneAlreadyRegisteredError,
   EmailAlreadyRegisteredError,
+  TotpAlreadyEnabledError,
+  TotpCodeIncorrectError,
+  TotpSetupNotStartedError,
+  TotpUnavailableError,
 } from './errors';
 
 /** Minimal SMS port — @installment/sms-client's clients satisfy it structurally. */
@@ -55,6 +70,45 @@ export interface AuthResult {
    * login can do anything; `permissions` is empty until it is.
    */
   mustChangePassword: boolean;
+  /**
+   * Two-step sign-in is required of this account and not set up yet; like
+   * `mustChangePassword`, `permissions` is empty until it is.
+   */
+  mustEnrollTotp: boolean;
+  /** Present when a recovery code was used to sign in: how many are left. */
+  recoveryCodesLeft?: number;
+}
+
+/**
+ * The password was right, and the account uses two-step sign-in: no session
+ * yet, only a ticket to trade for one with a code from the authenticator app.
+ */
+export interface TotpChallenge {
+  totpRequired: true;
+  challengeToken: string;
+  /** When the ticket stops being accepted (ISO 8601). */
+  expiresAt: string;
+}
+
+/** What an email-and-password sign-in answers: a session, or the request for a code. */
+export type PasswordLoginResult = AuthResult | TotpChallenge;
+
+/** What setting up two-step sign-in shows: the secret, as text and as the QR's address. */
+export interface TotpSetup {
+  /** Base32, for typing into an app by hand when the QR cannot be scanned. */
+  secret: string;
+  /** `otpauth://totp/...` — the QR code encodes this. */
+  otpauthUrl: string;
+}
+
+export interface TotpStatus {
+  /** The server can do two-step sign-in at all (it has TOTP_ENCRYPTION_KEY). */
+  available: boolean;
+  enabled: boolean;
+  enabledAt: string | null;
+  /** The policy makes this account use it. */
+  required: boolean;
+  recoveryCodesLeft: number;
 }
 
 export interface AuthServiceDeps {
@@ -121,6 +175,15 @@ export interface AuthServiceDeps {
     momoNumber: string;
     momoProvider: MomoProviderCode;
   }) => Promise<void>;
+  /**
+   * Encrypts the secrets behind two-step sign-in. Without it the feature is
+   * off: nobody can set it up, and the policy enforces nothing (the API passes
+   * `staffTotp: 'none'` to UsersService). An account that already has it on
+   * still has to give a second step — a recovery code, which needs no key.
+   */
+  totpCipher?: TotpCipher;
+  /** The name the authenticator app files the codes under. Default `Ejua`. */
+  totpIssuer?: string;
 }
 
 /** Signup codes live in their own keyspace so a login code cannot create an account. */
@@ -161,7 +224,7 @@ const defaultOtpMessage = (code: string): string =>
 export class AuthService {
   constructor(private readonly deps: AuthServiceDeps) {}
 
-  async passwordLogin(rawInput: unknown): Promise<AuthResult> {
+  async passwordLogin(rawInput: unknown): Promise<PasswordLoginResult> {
     const { email, password } = loginSchema.parse(rawInput);
     const user = await this.deps.users.findByEmail(email);
     if (!user || !user.password_hash) throw new InvalidCredentialsError();
@@ -170,8 +233,205 @@ export class AuthService {
     const ok = await this.deps.passwords.verify(password, user.password_hash);
     if (!ok) throw new InvalidCredentialsError();
 
+    // With two-step sign-in on, the right password only earns the chance to
+    // give a code. The ticket carries the token version, so a password change
+    // or a reset of two-step sign-in in the meantime voids it.
+    if (user.totp_enabled_at) {
+      return {
+        totpRequired: true,
+        challengeToken: this.deps.jwt.signTotpChallenge(user.id, user.token_version),
+        expiresAt: new Date(Date.now() + TOTP_CHALLENGE_TTL_SECONDS * 1000).toISOString(),
+      };
+    }
+
     await this.deps.users.recordLogin(user.id);
     return this.result(user);
+  }
+
+  // --- Two-step sign-in -------------------------------------------------------
+
+  /**
+   * Whose sign-in a challenge ticket is, without using it. The API counts
+   * wrong codes per account, and needs to know the account before it checks.
+   */
+  totpChallengeUser(challengeToken: string): string {
+    try {
+      return this.deps.jwt.verifyTotpChallenge(challengeToken).userId;
+    } catch {
+      throw new InvalidTokenError();
+    }
+  }
+
+  /**
+   * The second step: the ticket from the password step, and a code — six
+   * digits from the authenticator app, or one of the recovery codes, which is
+   * used up. Answers with the session.
+   */
+  async completeTotpLogin(rawInput: unknown): Promise<AuthResult> {
+    const { challengeToken, code } = totpLoginSchema.parse(rawInput);
+    let claim: { userId: string; tokenVersion: number };
+    try {
+      claim = this.deps.jwt.verifyTotpChallenge(challengeToken);
+    } catch {
+      throw new InvalidTokenError();
+    }
+    const user = await this.deps.users.getById(claim.userId).catch(() => null);
+    if (!user || !user.is_active || user.deleted_at) throw new AccountInactiveError();
+    if (user.token_version !== claim.tokenVersion || !user.totp_enabled_at) {
+      throw new InvalidTokenError();
+    }
+
+    let recoveryCodesLeft: number | undefined;
+    const digits = code.replace(/\s/g, '');
+    if (/^\d{6}$/.test(digits)) {
+      await this.acceptTotpCode(user, digits);
+    } else {
+      const left = await this.deps.users.consumeRecoveryCode(
+        user.id,
+        hashRecoveryCode(user.id, code),
+        actorFor(user),
+      );
+      if (left === null) throw new TotpCodeIncorrectError();
+      recoveryCodesLeft = left;
+    }
+
+    await this.deps.users.recordLogin(user.id);
+    const result = await this.result(user);
+    return recoveryCodesLeft === undefined ? result : { ...result, recoveryCodesLeft };
+  }
+
+  /** Where the account stands, for its settings page. */
+  async getTotpStatus(userId: string): Promise<TotpStatus> {
+    const user = await this.activeUser(userId);
+    return {
+      available: Boolean(this.deps.totpCipher),
+      enabled: Boolean(user.totp_enabled_at),
+      enabledAt: user.totp_enabled_at,
+      required: await this.deps.users.totpRequiredFor(user),
+      recoveryCodesLeft: user.totp_enabled_at ? user.totp_recovery_hashes.length : 0,
+    };
+  }
+
+  /**
+   * Setting up, step 1: a new secret, kept pending until the person proves
+   * their app has it. Starting again replaces the pending one, so a QR code
+   * shown on a screen someone photographed goes stale with the next attempt.
+   */
+  async startTotpSetup(userId: string): Promise<TotpSetup> {
+    const cipher = this.requireCipher();
+    const user = await this.activeUser(userId);
+    if (!(STAFF_USER_TYPES as readonly string[]).includes(user.user_type)) {
+      throw new TotpUnavailableError('Two-step sign-in is for staff accounts.');
+    }
+    if (user.totp_enabled_at) throw new TotpAlreadyEnabledError();
+
+    const secret = generateTotpSecret();
+    await this.deps.users.setPendingTotp(user.id, cipher.encrypt(secret));
+    return {
+      secret,
+      otpauthUrl: otpauthUrl({
+        issuer: this.deps.totpIssuer ?? 'Ejua',
+        account: user.email,
+        secret,
+      }),
+    };
+  }
+
+  /**
+   * Setting up, step 2: a code from the app proves it has the secret. Turns
+   * two-step sign-in on and hands back the recovery codes — the only time they
+   * are ever shown — with a fresh session: every other one has just ended.
+   */
+  async confirmTotpSetup(
+    userId: string,
+    rawInput: unknown,
+    actor: UserActor,
+  ): Promise<AuthResult & { recoveryCodes: string[] }> {
+    const { code } = totpConfirmSchema.parse(rawInput);
+    const cipher = this.requireCipher();
+    const user = await this.activeUser(userId);
+    if (user.totp_enabled_at) throw new TotpAlreadyEnabledError();
+    if (!user.totp_pending_secret_encrypted) throw new TotpSetupNotStartedError();
+
+    let secret: string;
+    try {
+      secret = cipher.decrypt(user.totp_pending_secret_encrypted);
+    } catch {
+      // Encrypted under a key the server no longer has: start again.
+      throw new TotpSetupNotStartedError();
+    }
+    const step = verifyTotp(secret, code);
+    if (step === null) throw new TotpCodeIncorrectError();
+
+    const recoveryCodes = generateRecoveryCodes();
+    const updated = await this.deps.users.enableTotp(
+      user.id,
+      { recoveryHashes: recoveryCodes.map((c) => hashRecoveryCode(user.id, c)), lastStep: step },
+      actor,
+    );
+    if (!updated) throw new TotpSetupNotStartedError();
+    return { ...(await this.result(updated)), recoveryCodes };
+  }
+
+  /**
+   * A new set of recovery codes, for someone running low. Costs a code from
+   * the app, so a session left open on a shared computer cannot take them.
+   */
+  async replaceRecoveryCodes(
+    userId: string,
+    rawInput: unknown,
+    actor: UserActor,
+  ): Promise<{ recoveryCodes: string[] }> {
+    const { code } = totpRecoveryCodesSchema.parse(rawInput);
+    const user = await this.activeUser(userId);
+    if (!user.totp_enabled_at) throw new TotpSetupNotStartedError();
+    await this.acceptTotpCode(user, code);
+
+    const recoveryCodes = generateRecoveryCodes();
+    await this.deps.users.replaceRecoveryCodes(
+      user.id,
+      recoveryCodes.map((c) => hashRecoveryCode(user.id, c)),
+      actor,
+    );
+    return { recoveryCodes };
+  }
+
+  /**
+   * Checks a six-digit code against the account's secret and spends its
+   * 30-second window: a code is good once, even within its own window.
+   */
+  private async acceptTotpCode(user: User, code: string): Promise<void> {
+    const unavailable = () =>
+      new TotpUnavailableError(
+        'Codes from an authenticator app cannot be checked on this server just now. ' +
+          'Use one of your recovery codes, or ask an administrator.',
+      );
+    const cipher = this.deps.totpCipher;
+    if (!cipher || !user.totp_secret_encrypted) throw unavailable();
+    let secret: string;
+    try {
+      secret = cipher.decrypt(user.totp_secret_encrypted);
+    } catch {
+      // TOTP_ENCRYPTION_KEY was changed: this secret cannot be read any more.
+      throw unavailable();
+    }
+    const step = verifyTotp(secret, code, { lastStep: user.totp_last_step });
+    if (step === null) throw new TotpCodeIncorrectError();
+    // Claimed in one statement: of two sign-ins racing with one code, one wins.
+    if (!(await this.deps.users.recordTotpStep(user.id, step))) {
+      throw new TotpCodeIncorrectError();
+    }
+  }
+
+  private requireCipher(): TotpCipher {
+    if (!this.deps.totpCipher) throw new TotpUnavailableError();
+    return this.deps.totpCipher;
+  }
+
+  private async activeUser(userId: string): Promise<User> {
+    const user = await this.deps.users.getById(userId).catch(() => null);
+    if (!user || !user.is_active || user.deleted_at) throw new AccountInactiveError();
+    return user;
   }
 
   async customerOtpStart(rawInput: unknown): Promise<{ expiresAt: Date }> {
@@ -638,6 +898,18 @@ export class AuthService {
       tokens: this.issueTokens(user),
       permissions: [...permissions],
       mustChangePassword: user.must_change_password,
+      mustEnrollTotp: await this.deps.users.totpEnrollmentRequired(user),
     };
   }
+}
+
+/** The account acting on itself, as the audit log records it. */
+function actorFor(user: User): UserActor {
+  const actorType =
+    user.user_type === 'merchant'
+      ? 'merchant'
+      : user.user_type === 'customer'
+        ? 'customer'
+        : 'admin';
+  return { actorId: user.id, actorType };
 }

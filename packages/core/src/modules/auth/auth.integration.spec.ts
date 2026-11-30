@@ -7,7 +7,12 @@ import { JwtService } from '../../shared/auth/jwt.service';
 import { OtpService, type OtpStore } from '../../shared/auth/otp.service';
 import { SYSTEM_ACTORS } from '../../shared/constants/system-actors';
 import { UsersService } from '../users/users.service';
-import { AuthService, type SmsSender } from './auth.service';
+import {
+  AuthService,
+  type AuthResult,
+  type PasswordLoginResult,
+  type SmsSender,
+} from './auth.service';
 import {
   AccountInactiveError,
   CurrentPasswordIncorrectError,
@@ -17,6 +22,12 @@ import {
 } from './errors';
 
 const RUN_DB = Boolean(process.env.DATABASE_URL);
+
+/** A sign-in these tests expect to finish at the password: no two-step sign-in in play. */
+function asSession(result: PasswordLoginResult): AuthResult {
+  if ('totpRequired' in result) throw new Error('expected a session, got a two-step challenge');
+  return result;
+}
 
 class MemoryOtpStore implements OtpStore {
   map = new Map<string, string>();
@@ -81,7 +92,7 @@ describe.skipIf(!RUN_DB)('AuthService (integration)', () => {
     );
     const auth = makeAuth();
 
-    const result = await auth.passwordLogin({ email: e, password: 'longenough' });
+    const result = asSession(await auth.passwordLogin({ email: e, password: 'longenough' }));
     expect(result.userType).toBe('merchant');
     expect(result.permissions).toEqual([]);
     // A seller chose their own password at signup.
@@ -140,7 +151,7 @@ describe.skipIf(!RUN_DB)('AuthService (integration)', () => {
       SYSTEM_ACTOR,
     );
     const auth = makeAuth();
-    const { tokens } = await auth.passwordLogin({ email: e, password: 'longenough' });
+    const { tokens } = asSession(await auth.passwordLogin({ email: e, password: 'longenough' }));
 
     const rotated = await auth.refresh({ refreshToken: tokens.refreshToken });
     expect(jwt.verifyAccess(rotated.accessToken).sub).toBe(
@@ -159,7 +170,7 @@ describe.skipIf(!RUN_DB)('AuthService (integration)', () => {
       SYSTEM_ACTOR,
     );
     const auth = makeAuth();
-    const { tokens } = await auth.passwordLogin({ email: e, password: 'longenough' });
+    const { tokens } = asSession(await auth.passwordLogin({ email: e, password: 'longenough' }));
     await expect(auth.refresh({ refreshToken: tokens.accessToken })).rejects.toBeInstanceOf(
       InvalidTokenError,
     );
@@ -198,7 +209,7 @@ describe.skipIf(!RUN_DB)('AuthService (integration)', () => {
     const { e } = await newStaff();
     const auth = makeAuth();
 
-    const first = await auth.passwordLogin({ email: e, password: 'chosen-by-admin' });
+    const first = asSession(await auth.passwordLogin({ email: e, password: 'chosen-by-admin' }));
     expect(first.mustChangePassword).toBe(true);
     expect(first.permissions).toEqual([]);
 
@@ -214,7 +225,7 @@ describe.skipIf(!RUN_DB)('AuthService (integration)', () => {
     await expect(
       auth.passwordLogin({ email: e, password: 'chosen-by-admin' }),
     ).rejects.toBeInstanceOf(InvalidCredentialsError);
-    const again = await auth.passwordLogin({ email: e, password: 'my-own-secret' });
+    const again = asSession(await auth.passwordLogin({ email: e, password: 'my-own-secret' }));
     expect(again.mustChangePassword).toBe(false);
   });
 
@@ -225,8 +236,8 @@ describe.skipIf(!RUN_DB)('AuthService (integration)', () => {
       SYSTEM_ACTOR,
     );
     const auth = makeAuth();
-    const phoneSession = await auth.passwordLogin({ email: e, password: 'longenough' });
-    const laptopSession = await auth.passwordLogin({ email: e, password: 'longenough' });
+    const phoneSession = asSession(await auth.passwordLogin({ email: e, password: 'longenough' }));
+    const laptopSession = asSession(await auth.passwordLogin({ email: e, password: 'longenough' }));
 
     const changed = await auth.changePassword(
       laptopSession.userId,
@@ -252,7 +263,7 @@ describe.skipIf(!RUN_DB)('AuthService (integration)', () => {
       SYSTEM_ACTOR,
     );
     const auth = makeAuth();
-    const session = await auth.passwordLogin({ email: e, password: 'longenough' });
+    const session = asSession(await auth.passwordLogin({ email: e, password: 'longenough' }));
     const self = { actorId: session.userId, actorType: 'merchant' as const };
 
     await expect(
@@ -319,7 +330,7 @@ describe.skipIf(!RUN_DB)('AuthService (integration)', () => {
     await expect(auth.passwordLogin({ email: e, password: 'agents-own-1' })).rejects.toBeInstanceOf(
       InvalidCredentialsError,
     );
-    const temp = await auth.passwordLogin({ email: e, password: 'Temp-Pass-123' });
+    const temp = asSession(await auth.passwordLogin({ email: e, password: 'Temp-Pass-123' }));
     expect(temp.mustChangePassword).toBe(true);
     expect(temp.permissions).toEqual([]);
   });
