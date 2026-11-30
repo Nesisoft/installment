@@ -53,4 +53,16 @@ describe('JwtService', () => {
     const verifier = new JwtService({ ...base, issuer: 'installment-b' });
     expect(() => verifier.verifyAccess(signer.signAccess({ sub: 'u' }))).toThrow(JwtInvalidError);
   });
+
+  it('issues a two-step ticket that is no session, and takes no session as a ticket', () => {
+    const svc = new JwtService(base);
+    const ticket = svc.signTotpChallenge('user-1', 3);
+    expect(svc.verifyTotpChallenge(ticket)).toEqual({ userId: 'user-1', tokenVersion: 3 });
+    expect(() => svc.verifyAccess(ticket)).toThrow(JwtInvalidError);
+    expect(() => svc.verifyRefresh(ticket)).toThrow(JwtInvalidError);
+    expect(() => svc.verifyTotpChallenge(svc.signAccess({ sub: 'user-1' }))).toThrow(
+      JwtInvalidError,
+    );
+    expect(() => svc.verifyTotpChallenge(svc.signSignup('+233240000000'))).toThrow(JwtInvalidError);
+  });
 });

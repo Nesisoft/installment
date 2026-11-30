@@ -5,7 +5,7 @@ import jwt from 'jsonwebtoken';
  * answered an OTP — so the registration form can be shown before the account
  * exists. It carries no user id, because there is no user yet.
  */
-export type TokenType = 'access' | 'refresh' | 'signup';
+export type TokenType = 'access' | 'refresh' | 'signup' | 'totp-challenge';
 
 export interface JwtClaims {
   /** Subject — the user id. */
@@ -57,6 +57,8 @@ export class JwtExpiredError extends Error {
 const DEFAULT_ACCESS_TTL = 15 * 60;
 const DEFAULT_REFRESH_TTL = 30 * 24 * 60 * 60;
 const DEFAULT_SIGNUP_TTL = 15 * 60;
+/** Long enough to unlock a phone and open the authenticator app; no longer. */
+export const TOTP_CHALLENGE_TTL_SECONDS = 5 * 60;
 
 /** HS256 access/refresh token signer & verifier. */
 /**
@@ -121,6 +123,30 @@ export class JwtService {
       throw new Error(`signup token is for ${claims.scope ?? 'customer'}, not ${scope}`);
     }
     return claims.sub;
+  }
+
+  /**
+   * The half-way ticket of a two-step sign-in: the password was right, a code
+   * from the authenticator app is still owed. Not a session — verifyAccess
+   * refuses it — and good for {@link TOTP_CHALLENGE_TTL_SECONDS}. Carries the
+   * account's token version, so a password change or reset in between voids it.
+   */
+  signTotpChallenge(userId: string, tokenVersion: number): string {
+    return this.sign(
+      { sub: userId, type: 'totp-challenge', tv: tokenVersion },
+      this.opts.accessSecret,
+      TOTP_CHALLENGE_TTL_SECONDS,
+    );
+  }
+
+  /** The user id and token version the challenge was issued for, or throws. */
+  verifyTotpChallenge(token: string): { userId: string; tokenVersion: number } {
+    const claims = this.verify<JwtClaims & { tv?: number }>(
+      token,
+      this.opts.accessSecret,
+      'totp-challenge',
+    );
+    return { userId: claims.sub, tokenVersion: claims.tv ?? 0 };
   }
 
   verifyAccess<T extends JwtClaims = JwtClaims>(token: string): T {

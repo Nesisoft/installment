@@ -307,7 +307,7 @@ describe.skipIf(!RUN_DB)('merchant self-signup (integration)', () => {
     await signUp({ email });
 
     const login = await auth.passwordLogin({ email, password: 'a-strong-passphrase' });
-    expect(login.userType).toBe('merchant');
+    expect(login).toMatchObject({ userType: 'merchant' });
   });
 
   it('links the login to the merchant, so the portal scopes to it', async () => {

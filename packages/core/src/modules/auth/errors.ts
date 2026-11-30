@@ -70,3 +70,46 @@ export class EmailAlreadyRegisteredError extends Error {
     this.name = 'EmailAlreadyRegisteredError';
   }
 }
+
+/**
+ * A two-step sign-in code — from the authenticator app, or a recovery code —
+ * was wrong, already used, or from too far in the past or future.
+ *
+ * 400 rather than 401 for the same reason as a wrong current password: every
+ * client reads 401 as "the session is over", and someone setting the feature
+ * up is signed in and must stay so.
+ */
+export class TotpCodeIncorrectError extends Error {
+  constructor() {
+    super('That code is not right. Codes change every 30 seconds — try the one showing now.');
+    this.name = 'TotpCodeIncorrectError';
+  }
+}
+
+/**
+ * Two-step sign-in cannot be used here: the server has no TOTP_ENCRYPTION_KEY,
+ * or the key it has cannot read this account's secret (it was changed), or the
+ * account is not a member of staff.
+ */
+export class TotpUnavailableError extends Error {
+  constructor(message = 'Two-step sign-in is not available on this server.') {
+    super(message);
+    this.name = 'TotpUnavailableError';
+  }
+}
+
+/** Setting two-step sign-in up again while it is on. */
+export class TotpAlreadyEnabledError extends Error {
+  constructor() {
+    super('Two-step sign-in is already on for this account.');
+    this.name = 'TotpAlreadyEnabledError';
+  }
+}
+
+/** Confirming a set-up that was never started, or that a reset has since wiped. */
+export class TotpSetupNotStartedError extends Error {
+  constructor() {
+    super('Start setting up two-step sign-in first.');
+    this.name = 'TotpSetupNotStartedError';
+  }
+}

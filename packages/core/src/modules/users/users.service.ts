@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { schema, type Database } from '@installment/db';
 import { AuditLogger, type AuditActorType } from '../audit/audit-logger.service';
 import { runInTransaction, type TransactionalTx } from '../../shared/event-bus/transaction';
@@ -8,6 +8,7 @@ import {
   createMerchantUserSchema,
   createStaffSchema,
   resetStaffPasswordSchema,
+  resetStaffTotpSchema,
   setUserActiveSchema,
   type CreateCustomerUserInput,
   type CreateMerchantUserInput,
@@ -66,6 +67,8 @@ export interface StaffMember {
   is_active: boolean;
   /** Still on a password someone else chose: an administrator's, at creation or a reset. */
   must_change_password: boolean;
+  /** Signs in with a code from an authenticator app as well as the password. */
+  totp_enabled: boolean;
   last_login_at: string | null;
   created_at: string;
   roles: string[];
@@ -83,12 +86,53 @@ export interface StaffRole {
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const uuidOrNull = (v: string): string | null => (UUID_RE.test(v) ? v : null);
 
+/**
+ * Which staff must use two-step sign-in. `admins` (the API's default when the
+ * feature is configured): any account holding the admin role. `all`: every
+ * member of staff. `none`: nobody is made to, though anyone may.
+ */
+export type StaffTotpPolicy = 'admins' | 'all' | 'none';
+
+export interface UsersServiceOptions {
+  /** Default `none`: a service built without the setting enforces nothing. */
+  staffTotp?: StaffTotpPolicy;
+}
+
 export class UsersService {
+  private readonly staffTotp: StaffTotpPolicy;
+
   constructor(
     private readonly db: Database,
     private readonly audit: AuditLogger,
     private readonly passwords: PasswordService,
-  ) {}
+    opts: UsersServiceOptions = {},
+  ) {
+    this.staffTotp = opts.staffTotp ?? 'none';
+  }
+
+  /** Whether the policy makes this login use two-step sign-in, on or not yet. */
+  async totpRequiredFor(user: Pick<User, 'id' | 'user_type'>): Promise<boolean> {
+    if (this.staffTotp === 'none') return false;
+    if (!(STAFF_USER_TYPES as readonly string[]).includes(user.user_type)) return false;
+    return this.staffTotp === 'all' || (await this.getRoleNames(user.id)).includes(ADMIN_ROLE);
+  }
+
+  /**
+   * Whether this login must set up two-step sign-in before it can do anything:
+   * the policy covers it and it is not on yet.
+   */
+  async totpEnrollmentRequired(
+    user: Pick<User, 'id' | 'user_type' | 'totp_enabled_at'>,
+  ): Promise<boolean> {
+    return !user.totp_enabled_at && (await this.totpRequiredFor(user));
+  }
+
+  /** {@link totpEnrollmentRequired} from what the permission query already has to hand. */
+  private enrollmentRequiredFrom(userType: string, enabledAt: string | null, roles: string[]) {
+    if (this.staffTotp === 'none' || enabledAt) return false;
+    if (!(STAFF_USER_TYPES as readonly string[]).includes(userType)) return false;
+    return this.staffTotp === 'all' || roles.includes(ADMIN_ROLE);
+  }
 
   /**
    * A new console login. Its password was chosen by whoever created it, so it
@@ -226,10 +270,18 @@ export class UsersService {
    * which needs a session but no permission.
    */
   async getPermissions(userId: string): Promise<Set<string>> {
+    // The login's type, two-step state and roles ride along on every row, so
+    // the enrolment check below costs no second query on every request.
     const rows = await this.db
-      .select({ name: perm.name })
+      .select({
+        name: perm.name,
+        role: r.name,
+        user_type: u.user_type,
+        totp_enabled_at: u.totp_enabled_at,
+      })
       .from(ur)
       .innerJoin(u, eq(u.id, ur.user_id))
+      .innerJoin(r, eq(r.id, ur.role_id))
       .innerJoin(rp, eq(rp.role_id, ur.role_id))
       .innerJoin(perm, eq(perm.id, rp.permission_id))
       .where(
@@ -240,6 +292,19 @@ export class UsersService {
           isNull(u.deleted_at),
         ),
       );
+    // Like a temporary password: a login that must set up two-step sign-in can
+    // do only that, which needs a session but no permission.
+    const first = rows[0];
+    if (
+      first &&
+      this.enrollmentRequiredFrom(
+        first.user_type,
+        first.totp_enabled_at,
+        rows.map((x) => x.role),
+      )
+    ) {
+      return new Set();
+    }
     return new Set(rows.map((x) => x.name));
   }
 
@@ -262,6 +327,7 @@ export class UsersService {
         user_type: u.user_type,
         is_active: u.is_active,
         must_change_password: u.must_change_password,
+        totp_enabled: sql<boolean>`${u.totp_enabled_at} is not null`,
         last_login_at: u.last_login_at,
         created_at: u.created_at,
         // Spelled out: with no join in the outer query, drizzle drops the table
@@ -469,6 +535,171 @@ export class UsersService {
         entityType: 'user',
         entityId: userId,
         eventType: 'user.password_reset',
+        actorId: actor.actorId,
+        actorType: actor.actorType,
+        reason,
+      });
+    });
+  }
+
+  // --- Two-step sign-in -------------------------------------------------------
+
+  /** Keeps a secret being set up, encrypted, until its owner proves their app has it. */
+  async setPendingTotp(userId: string, encryptedSecret: string): Promise<void> {
+    await this.db
+      .update(u)
+      .set({ totp_pending_secret_encrypted: encryptedSecret, updated_at: new Date().toISOString() })
+      .where(and(eq(u.id, userId), isNull(u.deleted_at)));
+  }
+
+  /**
+   * Turns two-step sign-in on with the pending secret, keeps the recovery
+   * codes' hashes, and ends every session issued before — they were signed in
+   * with the password alone. Null when there is no pending secret: a reset, or
+   * a second confirmation racing the first, got there before.
+   */
+  async enableTotp(
+    userId: string,
+    args: { recoveryHashes: string[]; lastStep: number },
+    actor: UserActor,
+  ): Promise<User | null> {
+    return runInTransaction(this.db, async (tx) => {
+      const now = new Date().toISOString();
+      const [row] = await tx
+        .update(u)
+        .set({
+          totp_secret_encrypted: sql`${u.totp_pending_secret_encrypted}`,
+          totp_pending_secret_encrypted: null,
+          totp_enabled_at: now,
+          totp_last_step: args.lastStep,
+          totp_recovery_hashes: args.recoveryHashes,
+          token_version: sql`${u.token_version} + 1`,
+          updated_at: now,
+        })
+        .where(
+          and(
+            eq(u.id, userId),
+            isNull(u.deleted_at),
+            isNull(u.totp_enabled_at),
+            isNotNull(u.totp_pending_secret_encrypted),
+          ),
+        )
+        .returning();
+      if (!row) return null;
+      await this.audit.append(tx, {
+        entityType: 'user',
+        entityId: userId,
+        eventType: 'user.totp_enabled',
+        actorId: actor.actorId,
+        actorType: actor.actorType,
+      });
+      return row;
+    });
+  }
+
+  /**
+   * Records the step a code was accepted at, only if it is later than the last
+   * one — in one statement, so two sign-ins racing with the same code cannot
+   * both win. False means the code was already used.
+   */
+  async recordTotpStep(userId: string, step: number): Promise<boolean> {
+    const rows = await this.db
+      .update(u)
+      .set({ totp_last_step: step })
+      .where(
+        and(eq(u.id, userId), sql`(${u.totp_last_step} is null or ${u.totp_last_step} < ${step})`),
+      )
+      .returning({ id: u.id });
+    return rows.length === 1;
+  }
+
+  /**
+   * Uses up a recovery code, if it is one of this account's unused ones. Again
+   * one statement, so a code cannot be spent twice. Returns how many are left,
+   * or null when the code is not one of them.
+   */
+  async consumeRecoveryCode(
+    userId: string,
+    hash: string,
+    actor: UserActor,
+  ): Promise<number | null> {
+    return runInTransaction(this.db, async (tx) => {
+      const [row] = await tx
+        .update(u)
+        .set({ totp_recovery_hashes: sql`array_remove(${u.totp_recovery_hashes}, ${hash})` })
+        .where(and(eq(u.id, userId), sql`${hash} = any(${u.totp_recovery_hashes})`))
+        .returning({ left: sql<number>`cardinality(${u.totp_recovery_hashes})::int` });
+      if (!row) return null;
+      await this.audit.append(tx, {
+        entityType: 'user',
+        entityId: userId,
+        eventType: 'user.totp_recovery_code_used',
+        actorId: actor.actorId,
+        actorType: actor.actorType,
+        metadata: { recovery_codes_left: row.left },
+      });
+      return row.left;
+    });
+  }
+
+  /** A fresh set of recovery codes; the old ones stop working. */
+  async replaceRecoveryCodes(userId: string, hashes: string[], actor: UserActor): Promise<void> {
+    await runInTransaction(this.db, async (tx) => {
+      const rows = await tx
+        .update(u)
+        .set({ totp_recovery_hashes: hashes, updated_at: new Date().toISOString() })
+        .where(and(eq(u.id, userId), isNotNull(u.totp_enabled_at)))
+        .returning({ id: u.id });
+      if (rows.length === 0) throw new UserNotFoundError(userId);
+      await this.audit.append(tx, {
+        entityType: 'user',
+        entityId: userId,
+        eventType: 'user.totp_recovery_codes_replaced',
+        actorId: actor.actorId,
+        actorType: actor.actorType,
+      });
+    });
+  }
+
+  /**
+   * An administrator turns a member of staff's two-step sign-in off, for one
+   * who has lost their phone and their recovery codes. Their sessions end, and
+   * if the policy requires it they set it up again at their next sign-in.
+   * Staff only, and never yourself.
+   */
+  async resetStaffTotp(userId: string, rawInput: unknown, actor: UserActor): Promise<void> {
+    const { reason } = resetStaffTotpSchema.parse(rawInput);
+    if (userId === actor.actorId) {
+      throw new UserAccessChangeError('Ask another administrator to reset your two-step sign-in');
+    }
+    await runInTransaction(this.db, async (tx) => {
+      const [current] = await tx
+        .select({ user_type: u.user_type })
+        .from(u)
+        .where(and(eq(u.id, userId), isNull(u.deleted_at)))
+        .for('update')
+        .limit(1);
+      if (!current) throw new UserNotFoundError(userId);
+      if (!(STAFF_USER_TYPES as readonly string[]).includes(current.user_type)) {
+        throw new UserAccessChangeError('Only staff accounts are managed here');
+      }
+      const now = new Date().toISOString();
+      await tx
+        .update(u)
+        .set({
+          totp_secret_encrypted: null,
+          totp_pending_secret_encrypted: null,
+          totp_enabled_at: null,
+          totp_last_step: null,
+          totp_recovery_hashes: [],
+          token_version: sql`${u.token_version} + 1`,
+          updated_at: now,
+        })
+        .where(eq(u.id, userId));
+      await this.audit.append(tx, {
+        entityType: 'user',
+        entityId: userId,
+        eventType: 'user.totp_reset',
         actorId: actor.actorId,
         actorType: actor.actorType,
         reason,

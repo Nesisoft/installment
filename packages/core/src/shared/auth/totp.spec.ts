@@ -107,7 +107,7 @@ describe('TotpCipher', () => {
     const stored = new TotpCipher(key).encrypt('JBSWY3DPEHPK3PXP');
     expect(() => new TotpCipher('x'.repeat(40)).decrypt(stored)).toThrow();
     const raw = Buffer.from(stored.slice(3), 'base64');
-    raw[raw.length - 1] ^= 1;
+    raw[raw.length - 1] = raw[raw.length - 1]! ^ 1;
     expect(() => new TotpCipher(key).decrypt(`v1.${raw.toString('base64')}`)).toThrow();
   });
 

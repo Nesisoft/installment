@@ -390,6 +390,8 @@ export {
 export * from './shared/auth/password.service';
 export * from './shared/auth/jwt.service';
 export * from './shared/auth/otp.service';
+export * from './shared/auth/totp';
+export * from './shared/auth/totp-cipher';
 export * from './shared/auth/permissions';
 export * from './modules/audit/audit-logger.service';
 export * from './modules/merchants/state-machine';
@@ -498,16 +500,20 @@ export {
   createCustomerUserSchema,
   setUserActiveSchema,
   resetStaffPasswordSchema,
+  resetStaffTotpSchema,
   type CreateStaffInput,
   type CreateMerchantUserInput,
   type CreateCustomerUserInput,
   type SetUserActiveInput,
   type ResetStaffPasswordInput,
+  type ResetStaffTotpInput,
 } from './modules/users/dto';
 export * from './modules/users/errors';
 export {
   UsersService,
   STAFF_USER_TYPES,
+  type StaffTotpPolicy,
+  type UsersServiceOptions,
   type StaffMember,
   type StaffRole,
   type User,
@@ -529,6 +535,12 @@ export {
   merchantPasswordResetStartSchema,
   merchantPasswordResetVerifyCodeSchema,
   merchantPasswordResetCompleteSchema,
+  totpLoginSchema,
+  totpConfirmSchema,
+  totpRecoveryCodesSchema,
+  type TotpLoginInput,
+  type TotpConfirmInput,
+  type TotpRecoveryCodesInput,
   type MerchantPasswordResetStartInput,
   type MerchantPasswordResetVerifyCodeInput,
   type MerchantPasswordResetCompleteInput,
@@ -549,6 +561,10 @@ export {
   type AuthServiceDeps,
   type AuthResult,
   type AuthTokens,
+  type PasswordLoginResult,
+  type TotpChallenge,
+  type TotpSetup,
+  type TotpStatus,
   type SmsSender,
 } from './modules/auth/auth.service';
 export * from './shared/constants/system-actors';
