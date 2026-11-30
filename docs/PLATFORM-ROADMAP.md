@@ -288,10 +288,11 @@ out of the build. Struck-through items are settled; the text after each says how
    premise that the employer remits from salary; nothing collects through an employer yet. The
    payroll starter tier now equals the employer tier (GHS 750) and the doubling is a setting,
    `CREDIT_PAYROLL_LIMIT_MULTIPLIER`, at 1. Once employer remittance (payroll files and
-   reconciliation) exists, raise both settings together. One lever still leans on consent: the
-   `score.employer_linked` rule gives it 50 points, which can move a returning customer up a
-   band. Rule settings live in the versioned scoring ruleset, so changing that is a ruleset
-   change, not a deploy setting.
+   reconciliation) exists, raise both settings together. Consent's 50 points in the
+   `score.employer_linked` rule are zeroed too, in ruleset v1.1.0 (`rule-library.ts`): the rule
+   weights in production are the code defaults, since `RulesetLoader` is wired to nothing and
+   nothing populates `rule_definitions`, so restoring them is a code change in a new ruleset
+   version, alongside the two settings.
 10. ~~**Consent without verification.**~~ **Settled with item 9.** The multiplier, whenever it is
     raised again, applies only with a verified job at an active employer, as the starter tiers
     already did.

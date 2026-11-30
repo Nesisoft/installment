@@ -30,6 +30,11 @@ import type { FeatureVector } from './types';
  * pin both numbers. If a collector starts producing one of those signals, or the
  * NIA client is bound, the reachable figure moves and this fails
  * — which is the point: the gap should never widen quietly again.
+ *
+ * Since ruleset v1.1.0 both are 50 lower — 950 by design, 850 in production —
+ * by policy rather than by a missing signal: payroll-deduction consent earns
+ * nothing while no employer collects from salary (score.employer_linked's
+ * consentBonus is 0). They return to 1000 and 900 when it is restored.
  */
 describe('scoring reachable ceiling', () => {
   const engine = new ScoringEngine();
@@ -105,15 +110,15 @@ describe('scoring reachable ceiling', () => {
     return f;
   }
 
-  it('the rule library is designed to total exactly 1000', () => {
+  it('the rule library totals 950 while consent earns nothing (1000 with it)', () => {
     const decision = engine.score(perfect());
-    expect(decision.score).toBe(1000);
+    expect(decision.score).toBe(950);
     expect(decision.riskBand).toBe('prime');
   });
 
-  it('but production can only ever reach 900', () => {
+  it('but production can only ever reach 850', () => {
     const decision = engine.score(bestCollectable());
-    expect(decision.score).toBe(900);
+    expect(decision.score).toBe(850);
   });
 
   it('names exactly which rules production can never earn', () => {

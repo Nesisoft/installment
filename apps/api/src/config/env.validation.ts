@@ -183,7 +183,9 @@ export const envSchema = z.object({
    * What payroll-deduction consent multiplies a scored customer's limit by,
    * with a verified job at an active employer. 1 (the default) changes nothing
    * — the employer remittance it would stand for does not exist yet; 2 is what
-   * it used to be. Values below 1 are treated as 1.
+   * it used to be. Values below 1 are treated as 1. Consent's scoring points
+   * are the third lever, in code: score.employer_linked's consentBonus, 0 since
+   * ruleset v1.1.0.
    */
   CREDIT_PAYROLL_LIMIT_MULTIPLIER: z.coerce.number().min(1).max(3).default(1),
   /**
