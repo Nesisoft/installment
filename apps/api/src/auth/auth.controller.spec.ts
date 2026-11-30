@@ -2,7 +2,13 @@ import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { AuthService, CurrentPasswordIncorrectError } from '@installment/core';
+import { HttpException } from '@nestjs/common';
+import {
+  AuthService,
+  CurrentPasswordIncorrectError,
+  InvalidCredentialsError,
+} from '@installment/core';
+import { LoginThrottle } from './login-throttle';
 import { AuthController } from './auth.controller';
 import { PUBLIC_KEY } from './decorators';
 import { DomainExceptionFilter } from '../common/domain-exception.filter';
@@ -15,7 +21,13 @@ vi.mock('@sentry/node', () => ({ captureException: vi.fn() }));
  */
 describe('AuthController — passwords', () => {
   let app: INestApplication;
+  const throttle = {
+    assertAllowed: vi.fn(async () => undefined),
+    recordFailure: vi.fn(async () => undefined),
+    clear: vi.fn(async () => undefined),
+  };
   const auth = {
+    passwordLogin: vi.fn(),
     changePassword: vi.fn(),
     merchantPasswordResetStart: vi.fn(),
     merchantPasswordResetVerifyCode: vi.fn(),
@@ -25,7 +37,10 @@ describe('AuthController — passwords', () => {
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
       controllers: [AuthController],
-      providers: [{ provide: AuthService, useValue: auth }],
+      providers: [
+        { provide: AuthService, useValue: auth },
+        { provide: LoginThrottle, useValue: throttle },
+      ],
     }).compile();
     app = moduleRef.createNestApplication();
     app.useGlobalFilters(new DomainExceptionFilter());
@@ -108,5 +123,34 @@ describe('AuthController — passwords', () => {
     ] as const) {
       expect(Reflect.getMetadata(PUBLIC_KEY, AuthController.prototype[m] as object), m).toBe(true);
     }
+  });
+
+  describe('POST /auth/login, counted per account', () => {
+    const body = { email: 'owner@shop.gh', password: 'guess' };
+
+    it('counts a wrong password against the email it was for', async () => {
+      auth.passwordLogin.mockRejectedValueOnce(new InvalidCredentialsError());
+      const res = await request(app.getHttpServer()).post('/auth/login').send(body);
+      expect(res.status).toBe(401);
+      expect(throttle.recordFailure).toHaveBeenCalledWith('owner@shop.gh');
+    });
+
+    it('clears the count on a correct password', async () => {
+      auth.passwordLogin.mockResolvedValueOnce({ userId: 'm-1' });
+      const res = await request(app.getHttpServer()).post('/auth/login').send(body);
+      expect(res.status).toBe(200);
+      expect(throttle.clear).toHaveBeenCalledWith('owner@shop.gh');
+    });
+
+    it('does not even check the password while the account is paused', async () => {
+      throttle.assertAllowed.mockRejectedValueOnce(
+        new HttpException({ error: 'SignInPaused', message: 'Try again in 15 minutes.' }, 429),
+      );
+      auth.passwordLogin.mockClear();
+      const res = await request(app.getHttpServer()).post('/auth/login').send(body);
+      expect(res.status).toBe(429);
+      expect(res.body.error).toBe('SignInPaused');
+      expect(auth.passwordLogin).not.toHaveBeenCalled();
+    });
   });
 });

@@ -353,6 +353,18 @@ more: the app keeps its session under its own key. Locally, the seller site's de
 `http://localhost:8082` instead of `:5174`: swap it in the R2 policy if you upload from a local
 seller site.
 
+### 3.2c Security headers on the sites
+
+`render.yaml` gives each site a Content-Security-Policy and the usual protective headers
+(`X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Strict-Transport-Security`,
+`Permissions-Policy`). The policy lets a site run scripts only from itself, and call the API, load
+images from the bucket and upload to it over any HTTPS address, so it needs no editing when your
+hostnames differ. A Blueprint sync applies them; check each site's **Settings → Headers** after the
+deploy. A site created by hand needs them added there.
+
+The API sets its own (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, and
+`Strict-Transport-Security` when `NODE_ENV=production`).
+
 ### 3.3 Give the API Supabase's certificate
 
 On `ejua-api`, open **Environment → Secret Files** and add a file named `supabase-ca.crt` with the
@@ -494,22 +506,24 @@ Repeat in `apps/merchant-mobile`. The API side of push is already configured: `P
 
 ## 5. Troubleshooting
 
-| Symptom                                                                                     | Cause and fix                                                                                                              |
-| ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `unable to verify the first certificate`, or `self-signed certificate in certificate chain` | `sslmode=require` in `DATABASE_URL`. Use `sslmode=verify-full&sslrootcert=<path to Supabase's CA>` (§1.1)                  |
-| `ENOENT ... supabase-ca.crt`                                                                | `sslrootcert` points at a file that isn't there. On Render, add the secret file (§3.3). Locally, use an absolute path      |
-| `Tenant or user not found`                                                                  | On the pooler the username is `postgres.<project-ref>`                                                                     |
-| `ENETUNREACH`, or a timeout to `db.<ref>.supabase.co`                                       | The direct, IPv6-only host. Use the session pooler string                                                                  |
-| Connections refused under load, "max clients"                                               | Too many connections for Supabase's pool of 15. Lower `DATABASE_POOL_MAX` everywhere, or raise the pool size               |
-| `/health` says `"redis":"down"`                                                             | `REDIS_URL` must start `rediss://` (TLS) for Upstash, with user `default`                                                  |
-| Upstash command count climbing while idle                                                   | `QUEUE_DRAIN_DELAY_SECONDS` and `QUEUE_STALLED_INTERVAL_SECONDS` aren't set, or a second API is running the workers (§2.1) |
-| Web app calls `localhost:3000`                                                              | `EXPO_PUBLIC_API_URL` (`VITE_API_BASE_URL` for the admin console) wasn't set when the site was built. Set it and redeploy  |
-| Browser console: CORS error calling the API                                                 | `CORS_ORIGINS` must list the site's exact origin: `https://`, no trailing slash                                            |
-| Browser console: CORS error on `r2.cloudflarestorage.com`                                   | The bucket's CORS policy (§1.3) is missing that origin                                                                     |
-| Upload fails with `403 SignatureDoesNotMatch`                                               | Wrong R2 keys or endpoint, or `STORAGE_REGION` isn't `auto`                                                                |
-| Product photos blank                                                                        | `STORAGE_PUBLIC_URL` unset, or the bucket has no public access (§1.3)                                                      |
-| One-time code never arrives                                                                 | Check the API logs for the Hubtel response. The sender ID must be one approved on your Hubtel account                      |
-| First request after a quiet spell takes a minute                                            | The free instance waking up (§3.8)                                                                                         |
+| Symptom                                                                                     | Cause and fix                                                                                                                             |
+| ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `unable to verify the first certificate`, or `self-signed certificate in certificate chain` | `sslmode=require` in `DATABASE_URL`. Use `sslmode=verify-full&sslrootcert=<path to Supabase's CA>` (§1.1)                                 |
+| `ENOENT ... supabase-ca.crt`                                                                | `sslrootcert` points at a file that isn't there. On Render, add the secret file (§3.3). Locally, use an absolute path                     |
+| `Tenant or user not found`                                                                  | On the pooler the username is `postgres.<project-ref>`                                                                                    |
+| `ENETUNREACH`, or a timeout to `db.<ref>.supabase.co`                                       | The direct, IPv6-only host. Use the session pooler string                                                                                 |
+| Connections refused under load, "max clients"                                               | Too many connections for Supabase's pool of 15. Lower `DATABASE_POOL_MAX` everywhere, or raise the pool size                              |
+| `/health` says `"redis":"down"`                                                             | `REDIS_URL` must start `rediss://` (TLS) for Upstash, with user `default`                                                                 |
+| Upstash command count climbing while idle                                                   | `QUEUE_DRAIN_DELAY_SECONDS` and `QUEUE_STALLED_INTERVAL_SECONDS` aren't set, or a second API is running the workers (§2.1)                |
+| Web app calls `localhost:3000`                                                              | `EXPO_PUBLIC_API_URL` (`VITE_API_BASE_URL` for the admin console) wasn't set when the site was built. Set it and redeploy                 |
+| Browser console: CORS error calling the API                                                 | `CORS_ORIGINS` must list the site's exact origin: `https://`, no trailing slash                                                           |
+| Browser console: CORS error on `r2.cloudflarestorage.com`                                   | The bucket's CORS policy (§1.3) is missing that origin                                                                                    |
+| Browser console: "Refused to load … because it violates the Content Security Policy"        | Something on a site is fetched over plain `http://` or from a script host outside the site. The policy is in `render.yaml` (§3.2c)        |
+| Sign-in answers "Too many wrong passwords for this account"                                 | Ten wrong passwords for that email in 15 minutes pause it for the rest of the window, from any address. Wait, or reset by phone (sellers) |
+| Upload fails with `403 SignatureDoesNotMatch`                                               | Wrong R2 keys or endpoint, or `STORAGE_REGION` isn't `auto`                                                                               |
+| Product photos blank                                                                        | `STORAGE_PUBLIC_URL` unset, or the bucket has no public access (§1.3)                                                                     |
+| One-time code never arrives                                                                 | Check the API logs for the Hubtel response. The sender ID must be one approved on your Hubtel account                                     |
+| First request after a quiet spell takes a minute                                            | The free instance waking up (§3.8)                                                                                                        |
 
 ---
 

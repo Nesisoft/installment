@@ -1,8 +1,10 @@
-import { Body, Controller, Get, HttpCode, Inject, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Post, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { AuthService } from '@installment/core';
+import { AuthService, InvalidCredentialsError } from '@installment/core';
 import { CurrentUser, Public, type AuthenticatedUser } from './decorators';
 import { actorOf } from './current-actor';
+import { LoginThrottle } from './login-throttle';
 import {
   loginSchema,
   changePasswordSchema,
@@ -27,7 +29,10 @@ import { RateLimit } from '../common/rate-limit.decorator';
 @Controller('auth')
 export class AuthController {
   // By explicit token: the test build ignores `emitDecoratorMetadata`.
-  constructor(@Inject(AuthService) private readonly auth: AuthService) {}
+  constructor(
+    @Inject(AuthService) private readonly auth: AuthService,
+    @Inject(LoginThrottle) private readonly throttle: LoginThrottle,
+  ) {}
 
   @Public()
   @Post('login')
@@ -39,8 +44,19 @@ export class AuthController {
   @HttpCode(200)
   @ApiOperation({ summary: 'Email + password login (staff / merchant)' })
   @ApiBody({ schema: { example: { email: 'admin@installment.local', password: 'secret123' } } })
-  login(@Body() body: unknown) {
-    return this.auth.passwordLogin(body);
+  // And per account: wrong passwords against one email, from anywhere, pause
+  // sign-ins to it for a while (LoginThrottle).
+  async login(@Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const email = emailOf(body);
+    if (email) await this.throttle.assertAllowed(email, res);
+    try {
+      const result = await this.auth.passwordLogin(body);
+      if (email) await this.throttle.clear(email);
+      return result;
+    } catch (err) {
+      if (email && err instanceof InvalidCredentialsError) await this.throttle.recordFailure(email);
+      throw err;
+    }
   }
 
   @Public()
@@ -305,4 +321,10 @@ export class AuthController {
   me(@CurrentUser() user: AuthenticatedUser): AuthenticatedUser {
     return user;
   }
+}
+
+/** The email a sign-in is for, before validation: the throttle keys on what was sent. */
+function emailOf(body: unknown): string | null {
+  const email = (body as { email?: unknown } | null)?.email;
+  return typeof email === 'string' && email.trim() ? email : null;
 }

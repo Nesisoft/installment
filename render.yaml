@@ -108,6 +108,13 @@ services:
         sync: false
 
   # --- Web apps (static) ------------------------------------------------------
+  # Each site sends the same security headers. The policy allows scripts only
+  # from the site itself (none of the three has an inline script), styles inline
+  # (React Native Web injects them), and images and API calls to any HTTPS host,
+  # because the API's and the bucket's addresses are set per deployment. No
+  # Cross-Origin-Opener-Policy: the shop's payment popup reports back to its
+  # opener, which that header would cut. The camera is allowed on the seller
+  # and shop sites, for product photos and Ghana Card capture.
   # The API address is baked into each bundle at build time: change
   # VITE_API_BASE_URL (EXPO_PUBLIC_API_URL for the seller site and the shop) and
   # redeploy the site, not just restart it.
@@ -122,6 +129,25 @@ services:
       - type: rewrite
         source: /*
         destination: /index.html
+    headers:
+      - path: /*
+        name: Content-Security-Policy
+        value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+      - path: /*
+        name: X-Frame-Options
+        value: 'DENY'
+      - path: /*
+        name: X-Content-Type-Options
+        value: 'nosniff'
+      - path: /*
+        name: Referrer-Policy
+        value: 'strict-origin-when-cross-origin'
+      - path: /*
+        name: Strict-Transport-Security
+        value: 'max-age=31536000'
+      - path: /*
+        name: Permissions-Policy
+        value: 'camera=(), microphone=(), geolocation=()'
     envVars:
       - key: NODE_VERSION
         value: '22'
@@ -141,6 +167,25 @@ services:
       - type: rewrite
         source: /*
         destination: /index.html
+    headers:
+      - path: /*
+        name: Content-Security-Policy
+        value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+      - path: /*
+        name: X-Frame-Options
+        value: 'DENY'
+      - path: /*
+        name: X-Content-Type-Options
+        value: 'nosniff'
+      - path: /*
+        name: Referrer-Policy
+        value: 'strict-origin-when-cross-origin'
+      - path: /*
+        name: Strict-Transport-Security
+        value: 'max-age=31536000'
+      - path: /*
+        name: Permissions-Policy
+        value: 'camera=(self), microphone=(), geolocation=()'
     envVars:
       - key: NODE_VERSION
         value: '22'
@@ -161,6 +206,25 @@ services:
       - type: rewrite
         source: /*
         destination: /index.html
+    headers:
+      - path: /*
+        name: Content-Security-Policy
+        value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+      - path: /*
+        name: X-Frame-Options
+        value: 'DENY'
+      - path: /*
+        name: X-Content-Type-Options
+        value: 'nosniff'
+      - path: /*
+        name: Referrer-Policy
+        value: 'strict-origin-when-cross-origin'
+      - path: /*
+        name: Strict-Transport-Security
+        value: 'max-age=31536000'
+      - path: /*
+        name: Permissions-Policy
+        value: 'camera=(self), microphone=(), geolocation=()'
     envVars:
       - key: NODE_VERSION
         value: '22'

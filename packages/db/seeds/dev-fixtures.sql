@@ -93,7 +93,7 @@ ON CONFLICT DO NOTHING;
 
 -- ============================================================================
 -- Sample customer + linked login for the /me customer app (dev).
--- Sign in to customer-web with phone 024 000 0002 — SMS_PROVIDER=console prints
+-- Sign in to the shop app with phone 024 000 0002 — SMS_PROVIDER=console prints
 -- the OTP to the API log. A `customers` row AND users.phone are both required:
 -- OTP login resolves the user by phone, and /me/* resolves the domain customer
 -- via customers.user_id.

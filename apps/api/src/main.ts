@@ -6,6 +6,7 @@ import { NestFactory } from '@nestjs/core';
 import { SwaggerModule } from '@nestjs/swagger';
 import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module';
+import { securityHeaders } from './common/security-headers';
 import { buildOpenApiDocument } from './openapi';
 
 function setupOpenApi(app: INestApplication): void {
@@ -33,6 +34,9 @@ async function bootstrap(): Promise<void> {
   });
   app.useLogger(app.get(Logger));
   app.enableShutdownHooks();
+  // Says nothing about what runs here, and sets the headers in security-headers.ts.
+  app.disable('x-powered-by');
+  app.use(securityHeaders({ hsts: process.env.NODE_ENV === 'production' }));
   setupOpenApi(app);
 
   // CORS: the Phase 10 React apps (customer/merchant/admin) run on their own

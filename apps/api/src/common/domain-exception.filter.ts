@@ -262,6 +262,14 @@ export class DomainExceptionFilter implements ExceptionFilter {
       };
     }
 
+    // Express's body parser rejects a request before any handler runs — a body
+    // over the 100 KB limit, an unsupported charset — with an http-errors object:
+    // a 4xx `status` and `expose: true`, meaning its message is safe to show.
+    // Not an HttpException, so it used to fall through to 500, and every
+    // oversized request was reported to Sentry as a server fault.
+    const clientError = exposedClientError(exception);
+    if (clientError) return clientError;
+
     if (exception instanceof ZodError || (exception as Error)?.name === 'ZodError') {
       const zerr = exception as ZodError;
       return {
@@ -337,4 +345,24 @@ function isInvalidTextRepresentation(exception: unknown): boolean {
     current = (current as { cause?: unknown }).cause;
   }
   return false;
+}
+
+/**
+ * A client error from Express's middleware (body-parser and friends), in the
+ * http-errors shape: a 4xx status and `expose: true`. Anything else — a 5xx, or
+ * an error that does not say its message is safe — is left to the 500 path.
+ */
+function exposedClientError(exception: unknown): { status: number; body: ErrorBody } | null {
+  if (typeof exception !== 'object' || exception === null) return null;
+  const e = exception as { status?: unknown; statusCode?: unknown; expose?: unknown };
+  const status = typeof e.status === 'number' ? e.status : e.statusCode;
+  if (typeof status !== 'number' || status < 400 || status > 499 || e.expose !== true) return null;
+  const message = exception instanceof Error ? exception.message : 'Bad request';
+  return {
+    status,
+    body: {
+      error: status === HttpStatus.PAYLOAD_TOO_LARGE ? 'PayloadTooLarge' : 'BadRequest',
+      message,
+    },
+  };
 }
