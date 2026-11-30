@@ -288,8 +288,14 @@ export const RULE_LIBRARY: RuleBlueprint[] = [
     // Was "Verified employer linkage", which it never checked — the collector
     // reports a link an operator typed. Verification gates the approval path in
     // the engine instead; here a live link is worth points on its own.
+    //
+    // Payroll-deduction consent earned 50 points on the premise that the
+    // employer deducts repayments from salary. Nothing collects through an
+    // employer yet, so until it does consent is worth nothing here, as it is
+    // in the starter tiers and the limit multiplier (scoring-engine.ts). Put
+    // it back with those, in a new ruleset version.
     description: 'Employer linkage (employer active)',
-    defaultConfig: { base: 75, consentBonus: 50, tenureBonusMonths: 12, tenureBonus: 25 },
+    defaultConfig: { base: 75, consentBonus: 0, tenureBonusMonths: 12, tenureBonus: 25 },
     build:
       ({ base, consentBonus, tenureBonusMonths, tenureBonus }) =>
       (f) => {

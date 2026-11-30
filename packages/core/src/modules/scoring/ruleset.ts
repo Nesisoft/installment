@@ -7,7 +7,16 @@ import { RULE_LIBRARY, buildRule } from './rule-library';
  * the rule_definitions table for hot-reload (see RulesetLoader); ScoringEngine
  * accepts one via its constructor.
  */
-export const RULESET_VERSION = 'v1.0.0';
+/**
+ * Stored on every scoring decision, so a decision can be read against the
+ * rules that made it. Bump it whenever a weight or rule changes.
+ *
+ *   v1.0.0  the original rules
+ *   v1.1.0  payroll-deduction consent no longer earns points
+ *           (score.employer_linked consentBonus 50 → 0) while nothing
+ *           collects through employers
+ */
+export const RULESET_VERSION = 'v1.1.0';
 
 const DEFAULT_RULES: Rule[] = RULE_LIBRARY.map((blueprint) => buildRule(blueprint));
 

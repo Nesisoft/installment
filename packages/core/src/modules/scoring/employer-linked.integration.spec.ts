@@ -284,7 +284,9 @@ describe.skipIf(!RUN_DB)('employer-linked first-timers (integration)', () => {
 
   /**
    * The two scores this change sits between, from real rows: 175 unemployed and
-   * 325 with a live employer link.
+   * 275 with a live employer link and payroll consent. (325 before ruleset
+   * v1.1.0, when consent earned 50 points; it earns none while nothing collects
+   * through employers.)
    *
    * These were 225 and 375 until the fixture stopped writing `kyc_tier: 2` by
    * hand. Nothing in this system raises the tier past 1 — `verifyGhanaCard`
@@ -295,7 +297,7 @@ describe.skipIf(!RUN_DB)('employer-linked first-timers (integration)', () => {
    * ceiling of 325; the real ceiling is 275.
    *
    * The consequence is the interesting part: **a verified, employed first-timer
-   * does not reach `subprime` at all.** 325 is under the 350 floor, so both of
+   * does not reach `subprime` at all.** 275 is under the 350 floor, so both of
    * these customers are `unscorable`, and every approval either of them gets is
    * the starter policy's doing rather than the score's. That was already true
    * of the unemployed one; it is now true of both.
@@ -312,14 +314,15 @@ describe.skipIf(!RUN_DB)('employer-linked first-timers (integration)', () => {
     const b = await decide(employed, 600);
 
     expect(a.score).toBe(175);
-    expect(b.score).toBe(325);
-    // The 150-point difference is one rule, and it is the one under test.
-    expect(b.rulesFired.find((r) => r.ruleId === 'score.employer_linked')?.points).toBe(150);
+    expect(b.score).toBe(275);
+    // The 100-point difference is one rule, and it is the one under test: 75 for
+    // the live link and 25 for tenure, nothing for the consent.
+    expect(b.rulesFired.find((r) => r.ruleId === 'score.employer_linked')?.points).toBe(100);
   });
 
   it('leaves even the employed first-timer short of the subprime floor', async () => {
     // Worth its own test because it is a policy fact, not an implementation
-    // detail: 325 < 350, so nothing a first-time customer can do — verify their
+    // detail: 275 < 350, so nothing a first-time customer can do — verify their
     // card, hold down a verified job — scores them into a band. Approval for
     // them is the starter ceiling or nothing, and that is the decision waiting
     // on an owner.

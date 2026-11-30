@@ -79,10 +79,11 @@ const fired = (d: ScoringDecision, ruleId: string): RuleResult | undefined =>
   d.rulesFired.find((r) => r.ruleId === ruleId);
 
 describe('ScoringEngine — baseline & reproducibility', () => {
-  it('approves a maxed-out prime applicant with score capped at 1000', () => {
+  it('approves a maxed-out prime applicant', () => {
     const d = engine.score(prime(), NOW);
     expect(d.outcome).toBe('approved');
-    expect(d.score).toBe(1000);
+    // 1000 less the 50 payroll consent no longer earns (ruleset v1.1.0).
+    expect(d.score).toBe(950);
     expect(d.riskBand).toBe('prime');
     // 5000 prime base; payroll consent multiplies nothing by default.
     expect(d.approvedLimitGhs).toBe(5000);
@@ -315,6 +316,15 @@ describe('ScoringEngine — bands, limits, outcomes', () => {
       payrollConsentMultiplier: 0.5,
     });
     expect(shrinking.score(prime(), NOW).approvedLimitGhs).toBe(5000);
+  });
+
+  it('gives payroll consent no points while nothing collects through employers', () => {
+    const withConsent = engine.score(prime(), NOW);
+    const without = engine.score(make({ employment: { payrollDeductionConsent: false } }), NOW);
+    expect(pointsOf(withConsent, 'score.employer_linked')).toBe(
+      pointsOf(without, 'score.employer_linked'),
+    );
+    expect(withConsent.score).toBe(without.score);
   });
 
   it('order exceeding the limit but ≥50% of it → counter_offer', () => {
