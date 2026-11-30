@@ -61,7 +61,9 @@ What changes in a browser:
   Pages sit in a centred 720 px column, and sign-in and sign-up in a 480 px one. Sticky footers and
   sheets stop at a sensible width. Below 900 px it is the phone design, unchanged.
 - **Session** is kept in `localStorage`, since SecureStore has no web implementation.
-- **Push** is skipped: there is no Expo push token in a browser.
+- **Push** is skipped: there is no Expo push token in a browser. A seller with no handset
+  registered is texted at the shop phone instead when a paid order is waiting
+  (`MerchantOrderAlerts` in `@installment/core`).
 - **Inactive screens** are hidden rather than painted over: `react-native-screens` is switched on
   for the web in `app/_layout.tsx`.
 - **Statements** download as files and open their printable page in a new tab.
