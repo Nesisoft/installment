@@ -1,4 +1,4 @@
-import { BadRequestException, Controller, Get, INestApplication } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, INestApplication, Post } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -80,6 +80,18 @@ class BoomController {
   @Get('coded')
   coded(): never {
     throw new BadRequestException({ error: 'IdempotencyKeyRequired', message: 'header missing' });
+  }
+
+  /** Accepts any JSON: the body parser's own limit is what is under test. */
+  @Post('echo')
+  echo(@Body() body: unknown): { received: boolean } {
+    return { received: body !== undefined };
+  }
+
+  /** Shaped like an http-errors object that is not safe to show. */
+  @Get('unexposed')
+  unexposed(): never {
+    throw Object.assign(new Error('internal detail'), { status: 400, expose: false });
   }
 
   @Get('unmapped')
@@ -270,5 +282,28 @@ describe('DomainExceptionFilter (HTTP)', () => {
     const res = await request(app.getHttpServer()).get('/boom/unmapped').expect(500);
     expect(res.body).toEqual({ error: 'InternalServerError', message: 'Internal server error' });
     expect(JSON.stringify(res.body)).not.toContain('hunter2');
+  });
+
+  // The API's default 100 KB JSON limit is also what bounds the collections
+  // zod is handed (its memory advisory has no 3.x fix). The body parser's
+  // rejection used to fall through to 500 and Sentry.
+  it('answers an oversized body 413, not 500, and does not report it', async () => {
+    const Sentry = await import('@sentry/node');
+    (Sentry.captureException as ReturnType<typeof vi.fn>).mockClear();
+
+    const res = await request(app.getHttpServer())
+      .post('/boom/echo')
+      .set('content-type', 'application/json')
+      .send(JSON.stringify({ padding: 'x'.repeat(200 * 1024) }));
+
+    expect(res.status).toBe(413);
+    expect(res.body.error).toBe('PayloadTooLarge');
+    expect(Sentry.captureException).not.toHaveBeenCalled();
+    await request(app.getHttpServer()).post('/boom/echo').send({ small: true }).expect(201);
+  });
+
+  it('keeps a client error that is not marked safe to show at 500', async () => {
+    const res = await request(app.getHttpServer()).get('/boom/unexposed').expect(500);
+    expect(JSON.stringify(res.body)).not.toContain('internal detail');
   });
 });

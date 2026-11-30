@@ -10,6 +10,7 @@ import { HealthModule } from './health/health.module';
 import { ObservabilityModule } from './observability/observability.module';
 import { WorkersModule } from './workers/workers.module';
 import { AuthController } from './auth/auth.controller';
+import { LoginThrottle } from './auth/login-throttle';
 import { JwtAuthGuard } from './auth/jwt-auth.guard';
 import { PermissionsGuard } from './auth/permissions.guard';
 import { MerchantScopeGuard } from './auth/merchant-scope.guard';
@@ -113,6 +114,7 @@ import { IdempotencyInterceptor } from './common/idempotency.interceptor';
   ],
   providers: [
     MerchantScopeGuard,
+    LoginThrottle,
     { provide: APP_FILTER, useClass: DomainExceptionFilter },
     // Replay protection for money-mutating routes marked @Idempotent().
     { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },
