@@ -23,7 +23,6 @@ overrides:
   baseline-browser-mapping@>=2 <2.11.0: ^2.11.0
   postcss-selector-parser@>=6 <6.1.5: ^6.1.6
   esbuild@>=0.27.3 <0.28.1: ^0.28.1
-  xcode>uuid: ^11.1.1
   '@nestjs/cli>glob': ^14.0.2
   '@esbuild-kit/core-utils>esbuild': ^0.25.12
 
