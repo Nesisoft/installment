@@ -21,6 +21,7 @@ import { CategoriesController } from './modules/categories.controller';
 import { ProductsController } from './modules/products.controller';
 import { CatalogueController } from './modules/catalogue.controller';
 import { StorefrontController } from './modules/storefront.controller';
+import { SupportController } from './modules/support.controller';
 import { CustomersController } from './modules/customers.controller';
 import { EmployersController } from './modules/employers.controller';
 import { PlanTemplatesController } from './modules/plan-templates.controller';
@@ -86,6 +87,7 @@ import { IdempotencyInterceptor } from './common/idempotency.interceptor';
     ProductsController,
     CatalogueController,
     StorefrontController,
+    SupportController,
     CustomersController,
     EmployersController,
     PlanTemplatesController,

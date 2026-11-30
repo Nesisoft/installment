@@ -106,6 +106,18 @@ services:
       # The bucket's public address (custom domain, or r2.dev while testing).
       - key: STORAGE_PUBLIC_URL
         sync: false
+      # The shop app's Help & support screen (GET /storefront/support). Each is
+      # optional; the screen shows only what is set.
+      - key: SUPPORT_PHONE
+        sync: false
+      - key: SUPPORT_WHATSAPP
+        sync: false
+      - key: SUPPORT_EMAIL
+        sync: false
+      - key: SUPPORT_HOURS
+        sync: false
+      - key: SELL_SITE_URL
+        sync: false
 
   # --- Web apps (static) ------------------------------------------------------
   # Each site sends the same security headers. The policy allows scripts only

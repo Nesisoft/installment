@@ -365,6 +365,16 @@ deploy. A site created by hand needs them added there.
 The API sets its own (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, and
 `Strict-Transport-Security` when `NODE_ENV=production`).
 
+### 3.2d Help & support
+
+The shop app's **Help & support** screen lists how to reach you, from five optional settings on
+`ejua-api`: `SUPPORT_PHONE`, `SUPPORT_WHATSAPP`, `SUPPORT_EMAIL`, `SUPPORT_HOURS` (free text, such as
+`Mon–Sat, 8am–6pm`) and `SELL_SITE_URL` (your `ejua-sell` address, for the "Sell on Ejua" card). Phone
+numbers can be written `0244 123 456` or `+233244123456`. The screen shows only what is set, and a
+change needs only an API restart: the apps read them from the API, so installed apps pick them up
+without a new release. A Blueprint sync does not prompt for variables added after the service was
+created, so add these in the service's **Environment** page.
+
 ### 3.3 Give the API Supabase's certificate
 
 On `ejua-api`, open **Environment → Secret Files** and add a file named `supabase-ca.crt` with the

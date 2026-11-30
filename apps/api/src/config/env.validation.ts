@@ -1,5 +1,20 @@
 import { z } from 'zod';
 
+/** An optional setting where an empty value (`SUPPORT_EMAIL=`) means "not set", not "invalid". */
+const optionalSetting = <T extends z.ZodTypeAny>(schema: T) =>
+  z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    schema.optional(),
+  );
+
+/** A Ghana phone number in any usual form, stored as E.164 (+233XXXXXXXXX). */
+const ghanaPhoneSetting = z
+  .string()
+  .trim()
+  .transform((v) => v.replace(/[\s-]/g, ''))
+  .refine((v) => /^(\+?233|0)\d{9}$/.test(v), 'a Ghana phone number, like 0244 123 456')
+  .transform((v) => `+233${v.slice(-9)}`);
+
 /**
  * Only the `local` driver signs with this, and `local` is refused in production
  * below — so the published default is confined to development by construction,
@@ -197,6 +212,16 @@ export const envSchema = z.object({
    * docs/runbooks/standin-email-domain.md.
    */
   PAYSTACK_STANDIN_EMAIL_DOMAIN: z.string().default('customers.ejua.gh'),
+  // How shoppers and sellers reach Ejua, served by GET /storefront/support so
+  // the apps' Help screens change without an app release. Each is optional;
+  // the apps show only what is set.
+  SUPPORT_PHONE: optionalSetting(ghanaPhoneSetting),
+  SUPPORT_WHATSAPP: optionalSetting(ghanaPhoneSetting),
+  SUPPORT_EMAIL: optionalSetting(z.string().trim().email()),
+  /** Free text, e.g. "Mon–Sat, 8am–6pm". */
+  SUPPORT_HOURS: optionalSetting(z.string().trim().max(120)),
+  /** The seller website, for the shop app's "Sell on Ejua" card. */
+  SELL_SITE_URL: optionalSetting(z.string().trim().url()),
   SENTRY_DSN: z.string().default(''),
   SENTRY_ENVIRONMENT: z.string().default('development'),
   SENTRY_TRACES_SAMPLE_RATE: z.coerce.number().min(0).max(1).default(0),

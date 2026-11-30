@@ -142,6 +142,7 @@ function Routes(): React.ReactElement | null {
           which is why it is dismissed with an X rather than a back chevron. */}
         <Stack.Screen name="reviews/new" options={{ presentation: 'modal' }} />
         <Stack.Screen name="wallet" />
+        <Stack.Screen name="support" />
         <Stack.Screen name="payment-complete" options={{ animation: 'fade' }} />
       </Stack>
     </View>
