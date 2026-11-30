@@ -67,6 +67,13 @@ services:
         generateValue: true
       - key: JWT_REFRESH_SECRET
         generateValue: true
+      # Encrypts staff two-step sign-in secrets. Never change it once staff have
+      # set two-step sign-in up: their secrets become unreadable (render.md §3.2e).
+      - key: TOTP_ENCRYPTION_KEY
+        generateValue: true
+      # Who must use two-step sign-in in the console: admins, all or none.
+      - key: STAFF_TOTP_REQUIRED_FOR
+        value: admins
 
       # The three web apps' URLs, comma-separated, no trailing slashes.
       - key: CORS_ORIGINS

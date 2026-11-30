@@ -1,4 +1,4 @@
-import { Global, Module } from '@nestjs/common';
+import { Global, Logger, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type Redis from 'ioredis';
 import {
@@ -6,6 +6,7 @@ import {
   AttemptRepository,
   AuditLogger,
   AuthService,
+  TotpCipher,
   CustomerEmploymentService,
   ChargeReceiptService,
   CollectionsNotifierService,
@@ -110,6 +111,8 @@ import { UploadsService } from '../media/uploads.service';
 
 export const SMS_SENDER = Symbol('SMS_SENDER');
 export const PUSH_SENDER = Symbol('PUSH_SENDER');
+/** The cipher for two-step sign-in secrets, or null when TOTP_ENCRYPTION_KEY is unset. */
+export const TOTP_CIPHER = Symbol('TOTP_CIPHER');
 export const STORAGE_DRIVER = Symbol('STORAGE_DRIVER');
 
 /**
@@ -157,10 +160,35 @@ export const STORAGE_DRIVER = Symbol('STORAGE_DRIVER');
       inject: [DRIZZLE, DevicesService, PUSH_SENDER],
     },
     {
+      provide: TOTP_CIPHER,
+      useFactory: (config: ConfigService<Env, true>): TotpCipher | null => {
+        const key = config.get('TOTP_ENCRYPTION_KEY', { infer: true });
+        if (key) return new TotpCipher(key);
+        if (config.get('NODE_ENV', { infer: true }) === 'production') {
+          new Logger('TwoStepSignIn').warn(
+            'TOTP_ENCRYPTION_KEY is not set: staff two-step sign-in is off, and the console is ' +
+              'protected by passwords alone. Set it to a long random string.',
+          );
+        }
+        return null;
+      },
+      inject: [ConfigService],
+    },
+    {
       provide: UsersService,
-      useFactory: (db: Database, audit: AuditLogger, passwords: PasswordService) =>
-        new UsersService(db, audit, passwords),
-      inject: [DRIZZLE, AuditLogger, PasswordService],
+      useFactory: (
+        db: Database,
+        audit: AuditLogger,
+        passwords: PasswordService,
+        config: ConfigService<Env, true>,
+        cipher: TotpCipher | null,
+      ) =>
+        new UsersService(db, audit, passwords, {
+          // Without the key nobody could set it up, so requiring it would lock
+          // the console out.
+          staffTotp: cipher ? config.get('STAFF_TOTP_REQUIRED_FOR', { infer: true }) : 'none',
+        }),
+      inject: [DRIZZLE, AuditLogger, PasswordService, ConfigService, TOTP_CIPHER],
     },
     {
       provide: MerchantsService,
@@ -866,6 +894,7 @@ export const STORAGE_DRIVER = Symbol('STORAGE_DRIVER');
         merchants: MerchantsService,
         stores: StoresService,
         payoutAccount: PayoutAccountService,
+        totpCipher: TotpCipher | null,
       ) =>
         new AuthService({
           users,
@@ -874,6 +903,7 @@ export const STORAGE_DRIVER = Symbol('STORAGE_DRIVER');
           otp,
           sms,
           smsSenderId: config.get('SMS_SENDER_ID', { infer: true }),
+          ...(totpCipher ? { totpCipher } : {}),
           // Customer self-signup creates the domain record alongside the login.
           customers,
           // And merchant self-signup creates the business alongside it.
@@ -913,6 +943,7 @@ export const STORAGE_DRIVER = Symbol('STORAGE_DRIVER');
         MerchantsService,
         StoresService,
         PayoutAccountService,
+        TOTP_CIPHER,
       ],
     },
   ],

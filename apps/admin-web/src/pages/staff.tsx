@@ -163,6 +163,9 @@ function StaffRow({
   const [reason, setReason] = useState('');
   const [resetting, setResetting] = useState(false);
   const [resetReason, setResetReason] = useState('');
+  const [resettingTotp, setResettingTotp] = useState(false);
+  const [totpReason, setTotpReason] = useState('');
+  const [totpWasReset, setTotpWasReset] = useState(false);
   const [temporary, setTemporary] = useState(generatePassword);
   /** The password just set, shown until the administrator closes it. */
   const [issued, setIssued] = useState<string | null>(null);
@@ -171,7 +174,23 @@ function StaffRow({
     actions.grant.error ??
     actions.revoke.error ??
     actions.setActive.error ??
-    actions.resetPassword.error;
+    actions.resetPassword.error ??
+    actions.resetTotp.error;
+
+  function onResetTotp(e: FormEvent) {
+    e.preventDefault();
+    if (totpReason.trim().length < 3) return;
+    actions.resetTotp.mutate(
+      { reason: totpReason.trim() },
+      {
+        onSuccess: () => {
+          setResettingTotp(false);
+          setTotpReason('');
+          setTotpWasReset(true);
+        },
+      },
+    );
+  }
 
   function onReset(e: FormEvent) {
     e.preventDefault();
@@ -283,11 +302,30 @@ function StaffRow({
               </Badge>
             </div>
           ) : null}
+          {member.totp_enabled ? (
+            <div className="mt-1">
+              <Badge variant="success" className="whitespace-nowrap">
+                Two-step on
+              </Badge>
+            </div>
+          ) : null}
           <div className="text-xs text-muted-foreground">since {formatDate(member.created_at)}</div>
         </TableCell>
         <TableCell className="text-right">
-          {!isSelf && !switching && !resetting ? (
-            <div className="flex justify-end gap-2">
+          {!isSelf && !switching && !resetting && !resettingTotp ? (
+            <div className="flex flex-wrap justify-end gap-2">
+              {member.totp_enabled ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setTotpWasReset(false);
+                    setResettingTotp(true);
+                  }}
+                >
+                  Reset two-step…
+                </Button>
+              ) : null}
               <Button
                 size="sm"
                 variant="outline"
@@ -377,6 +415,58 @@ function StaffRow({
                   {' — it works once. Close this when you have passed it on.'}
                 </span>
                 <Button size="sm" variant="ghost" onClick={() => setIssued(null)}>
+                  Close
+                </Button>
+              </div>
+            ) : null}
+          </TableCell>
+        </TableRow>
+      ) : null}
+      {resettingTotp || totpWasReset ? (
+        <TableRow className="bg-muted/40 hover:bg-muted/40">
+          <TableCell colSpan={5}>
+            {resettingTotp ? (
+              <form onSubmit={onResetTotp} className="space-y-2 py-1">
+                <p className="text-sm">
+                  {`For someone who has lost their phone and their recovery codes. ${member.name} is signed out everywhere and signs in with their password alone; if two-step sign-in is required of them, they set it up again before they can do anything. Make sure it is really them asking.`}
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Input
+                    aria-label="Reason for resetting two-step sign-in"
+                    className="h-9 min-w-72 flex-1"
+                    maxLength={500}
+                    placeholder="Reason (required)"
+                    value={totpReason}
+                    onChange={(e) => setTotpReason(e.target.value)}
+                  />
+                  <Button
+                    type="submit"
+                    size="sm"
+                    variant="destructive"
+                    disabled={actions.resetTotp.isPending || totpReason.trim().length < 3}
+                  >
+                    Reset two-step sign-in
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setResettingTotp(false);
+                      actions.resetTotp.reset();
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              </form>
+            ) : null}
+            {totpWasReset ? (
+              <div className="flex flex-wrap items-center gap-2 py-1" role="status">
+                <span className="text-sm">
+                  {`Two-step sign-in for ${member.name} is off, and they are signed out everywhere.`}
+                </span>
+                <Button size="sm" variant="ghost" onClick={() => setTotpWasReset(false)}>
                   Close
                 </Button>
               </div>

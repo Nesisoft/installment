@@ -1,14 +1,17 @@
 import { createContext, useContext, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import type { AxiosInstance } from 'axios';
-import type {
-  AuthResult,
-  ChangePasswordInput,
-  LoginInput,
-  OtpStartResult,
-  Permission,
-  MerchantSignupCompleteInput,
-  SignupCompleteInput,
-  UserType,
+import {
+  isTotpChallenge,
+  type AuthResult,
+  type ChangePasswordInput,
+  type LoginInput,
+  type OtpStartResult,
+  type PasswordLoginResult,
+  type Permission,
+  type MerchantSignupCompleteInput,
+  type SignupCompleteInput,
+  type TotpConfirmResult,
+  type UserType,
 } from '@installment/api-types';
 import { createApiClient } from './api-client';
 import { createSessionStore, type Session } from './token-store';
@@ -21,7 +24,20 @@ export interface AuthContextValue {
   permissions: Permission[];
   hasPermission: (permission: Permission) => boolean;
   hasAnyPermission: (permissions: Permission[]) => boolean;
-  loginWithPassword: (input: LoginInput) => Promise<AuthResult>;
+  /**
+   * Signs in with a password. For an account with two-step sign-in on, answers
+   * the challenge instead and stores nothing: finish with `completeTotpLogin`.
+   */
+  loginWithPassword: (input: LoginInput) => Promise<PasswordLoginResult>;
+  /** Two-step sign-in's second step: the challenge ticket and a code. Stores the session. */
+  completeTotpLogin: (challengeToken: string, code: string) => Promise<AuthResult>;
+  /**
+   * Finishes setting up two-step sign-in. The answer carries the recovery
+   * codes, and a fresh session — stored here — since every other one has ended.
+   */
+  confirmTotpSetup: (code: string) => Promise<TotpConfirmResult>;
+  /** Drops the "you signed in with a recovery code" notice from the session. */
+  acknowledgeRecoveryCodes: () => void;
   /**
    * Replaces the signed-in user's password. The answer is a fresh session for
    * this device, stored here; every other session for the account ends.
@@ -60,6 +76,10 @@ function toSession(result: AuthResult): Session {
     userType: result.userType,
     permissions: result.permissions,
     mustChangePassword: result.mustChangePassword,
+    mustEnrollTotp: result.mustEnrollTotp,
+    ...(result.recoveryCodesLeft === undefined
+      ? {}
+      : { recoveryCodesLeft: result.recoveryCodesLeft }),
   };
 }
 
@@ -72,7 +92,16 @@ export interface AuthProviderProps {
 export function AuthProvider({ baseURL, storageKey, children }: AuthProviderProps) {
   const store = useMemo(() => createSessionStore(storageKey), [storageKey]);
   const api = useMemo(
-    () => createApiClient({ baseURL, store, onAuthError: () => store.clear() }),
+    () =>
+      createApiClient({
+        baseURL,
+        store,
+        onAuthError: () => store.clear(),
+        onTotpEnrollmentRequired: () => {
+          const current = store.get();
+          if (current && !current.mustEnrollTotp) store.set({ ...current, mustEnrollTotp: true });
+        },
+      }),
     [baseURL, store],
   );
 
@@ -89,9 +118,25 @@ export function AuthProvider({ baseURL, storageKey, children }: AuthProviderProp
       hasAnyPermission: (permissions) =>
         permissions.some((p) => session?.permissions.includes(p) ?? false),
       async loginWithPassword(input) {
-        const { data } = await api.post<AuthResult>('/auth/login', input);
+        const { data } = await api.post<PasswordLoginResult>('/auth/login', input);
+        if (!isTotpChallenge(data)) store.set(toSession(data));
+        return data;
+      },
+      async completeTotpLogin(challengeToken, code) {
+        const { data } = await api.post<AuthResult>('/auth/login/totp', { challengeToken, code });
         store.set(toSession(data));
         return data;
+      },
+      async confirmTotpSetup(code) {
+        const { data } = await api.post<TotpConfirmResult>('/auth/totp/confirm', { code });
+        store.set(toSession(data));
+        return data;
+      },
+      acknowledgeRecoveryCodes() {
+        const current = store.get();
+        if (current?.recoveryCodesLeft === undefined) return;
+        const { recoveryCodesLeft: _dropped, ...rest } = current;
+        store.set(rest);
       },
       async changePassword(input) {
         const { data } = await api.post<AuthResult>('/auth/password', input);

@@ -18,6 +18,8 @@ export interface ApiClientOptions {
   store: SessionStore;
   /** Called when authentication is irrecoverable (refresh failed / no token). */
   onAuthError?: () => void;
+  /** Called on a 403 `TotpEnrollmentRequired`: the account must set up two-step sign-in. */
+  onTotpEnrollmentRequired?: () => void;
 }
 
 /** Extract a human-readable message from a backend DomainExceptionFilter error. */
@@ -36,7 +38,12 @@ export function apiErrorStatus(err: unknown): number | undefined {
   return axios.isAxiosError(err) ? err.response?.status : undefined;
 }
 
-export function createApiClient({ baseURL, store, onAuthError }: ApiClientOptions): AxiosInstance {
+export function createApiClient({
+  baseURL,
+  store,
+  onAuthError,
+  onTotpEnrollmentRequired,
+}: ApiClientOptions): AxiosInstance {
   const instance = axios.create({ baseURL, headers: { 'Content-Type': 'application/json' } });
 
   // A bare client (no interceptors) for the refresh call itself, to avoid loops.
@@ -62,6 +69,14 @@ export function createApiClient({ baseURL, store, onAuthError }: ApiClientOption
     async (error: AxiosError) => {
       const config = error.config as RetryableConfig | undefined;
       const status = error.response?.status;
+
+      if (
+        status === 403 &&
+        (error.response?.data as ApiErrorBody | undefined)?.error === 'TotpEnrollmentRequired'
+      ) {
+        onTotpEnrollmentRequired?.();
+        return Promise.reject(error);
+      }
 
       // Only attempt recovery for a 401 on a protected, not-yet-retried request.
       if (status !== 401 || !config || config._retried || isPublicAuthPath(config.url)) {

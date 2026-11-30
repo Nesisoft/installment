@@ -7,6 +7,7 @@ import {
   AuthService,
   CurrentPasswordIncorrectError,
   InvalidCredentialsError,
+  TotpCodeIncorrectError,
 } from '@installment/core';
 import { LoginThrottle } from './login-throttle';
 import { AuthController } from './auth.controller';
@@ -32,6 +33,12 @@ describe('AuthController — passwords', () => {
     merchantPasswordResetStart: vi.fn(),
     merchantPasswordResetVerifyCode: vi.fn(),
     merchantPasswordResetComplete: vi.fn(),
+    totpChallengeUser: vi.fn((_token: string) => 'staff-9'),
+    completeTotpLogin: vi.fn(),
+    getTotpStatus: vi.fn(),
+    startTotpSetup: vi.fn(),
+    confirmTotpSetup: vi.fn(),
+    replaceRecoveryCodes: vi.fn(),
   };
 
   beforeAll(async () => {
@@ -151,6 +158,84 @@ describe('AuthController — passwords', () => {
       expect(res.status).toBe(429);
       expect(res.body.error).toBe('SignInPaused');
       expect(auth.passwordLogin).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('two-step sign-in', () => {
+    const http = () => request(app.getHttpServer());
+
+    it('trades the ticket and a code for a session, counting wrong codes per account', async () => {
+      const body = { challengeToken: 'ticket', code: '123456' };
+      auth.completeTotpLogin.mockRejectedValueOnce(new TotpCodeIncorrectError());
+      const wrong = await http().post('/auth/login/totp').send(body);
+      expect(wrong.status).toBe(400);
+      expect(auth.totpChallengeUser).toHaveBeenCalledWith('ticket');
+      expect(throttle.assertAllowed).toHaveBeenCalledWith(
+        'totp:staff-9',
+        expect.anything(),
+        'code',
+      );
+      expect(throttle.recordFailure).toHaveBeenCalledWith('totp:staff-9');
+
+      auth.completeTotpLogin.mockResolvedValueOnce({ userId: 'staff-9' });
+      const right = await http().post('/auth/login/totp').send(body);
+      expect(right.status).toBe(200);
+      expect(right.body).toEqual({ userId: 'staff-9' });
+      expect(right.headers['cache-control']).toBe('no-store');
+      expect(throttle.clear).toHaveBeenCalledWith('totp:staff-9');
+      expect(Reflect.getMetadata(PUBLIC_KEY, AuthController.prototype.loginTotp as object)).toBe(
+        true,
+      );
+    });
+
+    it('does not check a code while the account is paused', async () => {
+      throttle.assertAllowed.mockRejectedValueOnce(
+        new HttpException({ error: 'SignInPaused', message: 'Try again in 15 minutes.' }, 429),
+      );
+      auth.completeTotpLogin.mockClear();
+      const res = await http().post('/auth/login/totp').send({ challengeToken: 't', code: '1' });
+      expect(res.status).toBe(429);
+      expect(auth.completeTotpLogin).not.toHaveBeenCalled();
+    });
+
+    it('answers set-up with the secret and a QR code to scan, never cached', async () => {
+      auth.startTotpSetup.mockResolvedValueOnce({
+        secret: 'JBSWY3DPEHPK3PXP',
+        otpauthUrl: 'otpauth://totp/Ejua:esi%40ops.gh?secret=JBSWY3DPEHPK3PXP&issuer=Ejua',
+      });
+      const res = await http().post('/auth/totp/setup').send();
+      expect(res.status).toBe(200);
+      expect(auth.startTotpSetup).toHaveBeenCalledWith('staff-1');
+      expect(res.body.secret).toBe('JBSWY3DPEHPK3PXP');
+      expect(res.headers['cache-control']).toBe('no-store');
+      const prefix = 'data:image/svg+xml;base64,';
+      expect(res.body.qrCodeDataUrl.startsWith(prefix)).toBe(true);
+      const svg = Buffer.from(res.body.qrCodeDataUrl.slice(prefix.length), 'base64').toString();
+      expect(svg).toMatch(/^<svg[\s\S]*<\/svg>\s*$/);
+    });
+
+    it('confirms for the signed-in account, and replaces recovery codes counting wrong codes', async () => {
+      auth.confirmTotpSetup.mockResolvedValueOnce({ recoveryCodes: ['abcd-efgh'] });
+      const confirm = await http().post('/auth/totp/confirm').send({ code: '123456' });
+      expect(confirm.status).toBe(200);
+      expect(auth.confirmTotpSetup).toHaveBeenCalledWith(
+        'staff-1',
+        { code: '123456' },
+        { actorId: 'staff-1', actorType: 'admin' },
+      );
+
+      throttle.recordFailure.mockClear();
+      auth.replaceRecoveryCodes.mockRejectedValueOnce(new TotpCodeIncorrectError());
+      const wrong = await http().post('/auth/totp/recovery-codes').send({ code: '000000' });
+      expect(wrong.status).toBe(400);
+      expect(throttle.recordFailure).toHaveBeenCalledWith('totp:staff-1');
+
+      for (const m of ['totpStatus', 'totpSetup', 'totpConfirm', 'totpRecoveryCodes'] as const) {
+        expect(
+          Reflect.getMetadata(PUBLIC_KEY, AuthController.prototype[m] as object),
+          m,
+        ).toBeFalsy();
+      }
     });
   });
 });

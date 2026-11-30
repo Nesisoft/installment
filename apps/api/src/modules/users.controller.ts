@@ -8,6 +8,7 @@ import {
   createMerchantUserSchema,
   createCustomerUserSchema,
   resetStaffPasswordSchema,
+  resetStaffTotpSchema,
   setUserActiveSchema,
 } from '@installment/core';
 import { ApiZodBody } from '../common/api-zod';
@@ -120,6 +121,26 @@ export class UsersController {
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<void> {
     await this.users.resetStaffPassword(id, body, actorOf(user));
+  }
+
+  @Post(':id/totp/reset')
+  @ApiZodBody(resetStaffTotpSchema)
+  @RequirePermissions(PERMISSIONS.USERS_WRITE)
+  @HttpCode(204)
+  @ApiOperation({
+    summary: "Turn a member of staff's two-step sign-in off",
+    description:
+      'For someone who has lost their phone and their recovery codes. Every session they hold ' +
+      'stops renewing; they sign in with their password alone, and if two-step sign-in is ' +
+      'required of them they set it up again before they can do anything. The reason is kept ' +
+      'on the audit row. 409 for your own account or a non-staff login.',
+  })
+  async resetTotp(
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<void> {
+    await this.users.resetStaffTotp(id, body, actorOf(user));
   }
 
   @Post(':id/deactivate')

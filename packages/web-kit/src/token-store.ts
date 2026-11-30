@@ -13,6 +13,17 @@ export interface Session {
    * before this existed, which reads as false.
    */
   mustChangePassword?: boolean;
+  /**
+   * Must set up two-step sign-in before the API grants anything. Set from the
+   * sign-in answer, or by the API client on a 403 `TotpEnrollmentRequired` —
+   * which is how a session from before the requirement finds out.
+   */
+  mustEnrollTotp?: boolean;
+  /**
+   * Signed in with a recovery code, and this many are left. The console says
+   * so until it is acknowledged, so nobody runs out without noticing.
+   */
+  recoveryCodesLeft?: number;
 }
 
 export interface SessionStore {

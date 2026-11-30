@@ -25,8 +25,23 @@ export class PermissionsGuard implements CanActivate {
     const held = await this.users.getPermissions(user.id);
     const missing = required.filter((p) => !held.has(p));
     if (missing.length > 0) {
+      // Holding nothing may mean the account owes two-step sign-in set-up.
+      // Said in so many words, so the console can send them to do it, rather
+      // than every page failing with a bare 403 — which is what a session from
+      // before the policy took effect would otherwise see.
+      if (held.size === 0 && (await this.mustEnrollTotp(user.id))) {
+        throw new ForbiddenException({
+          error: 'TotpEnrollmentRequired',
+          message: 'Set up two-step sign-in to continue.',
+        });
+      }
       throw new ForbiddenException(`Missing permission(s): ${missing.join(', ')}`);
     }
     return true;
+  }
+
+  private async mustEnrollTotp(userId: string): Promise<boolean> {
+    const row = await this.users.getById(userId).catch(() => null);
+    return row ? this.users.totpEnrollmentRequired(row) : false;
   }
 }

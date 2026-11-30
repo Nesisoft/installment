@@ -67,6 +67,26 @@ export const envSchema = z.object({
   JWT_ACCESS_TTL_SECONDS: z.coerce.number().int().positive().default(900),
   JWT_REFRESH_TTL_SECONDS: z.coerce.number().int().positive().default(2_592_000),
   /**
+   * Encrypts the secrets behind staff two-step sign-in (codes from an
+   * authenticator app) before they are stored, so a copy of the database cannot
+   * mint codes. At least 32 characters; any long random string.
+   *
+   * Unset means two-step sign-in is off: nobody can set it up and
+   * STAFF_TOTP_REQUIRED_FOR enforces nothing, so a missing setting cannot lock
+   * anyone out. Do not change it once set: every secret stored under the old
+   * key becomes unreadable, and those staff must sign in with a recovery code
+   * or be reset by an administrator.
+   */
+  TOTP_ENCRYPTION_KEY: optionalSetting(
+    z.string().min(32, 'TOTP_ENCRYPTION_KEY must be at least 32 characters'),
+  ),
+  /**
+   * Which staff must use two-step sign-in: `admins` (anyone holding the admin
+   * role), `all`, or `none`. Anyone may turn it on whatever this says. Only
+   * takes effect with TOTP_ENCRYPTION_KEY set.
+   */
+  STAFF_TOTP_REQUIRED_FOR: z.enum(['admins', 'all', 'none']).default('admins'),
+  /**
    * Public prefix product images, store logos and category art are served from,
    * e.g. `https://cdn.ejua.gh/media`. Object-storage keys are resolved against
    * it server-side so no client has to know the bucket layout, and swapping in

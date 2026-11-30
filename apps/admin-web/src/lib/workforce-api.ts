@@ -13,6 +13,7 @@ import type {
   ListEmploymentParams,
   RecordPayrollConsentInput,
   ResetStaffPasswordInput,
+  ResetStaffTotpInput,
   SetUserActiveInput,
   StaffMember,
   StaffRole,
@@ -260,6 +261,12 @@ export function useStaffActions(userId: string) {
     resetPassword: useMutation({
       mutationFn: async (input: ResetStaffPasswordInput) => {
         await api.post(`/admin/users/${userId}/password`, input);
+      },
+      onSuccess: invalidate,
+    }),
+    resetTotp: useMutation({
+      mutationFn: async (input: ResetStaffTotpInput) => {
+        await api.post(`/admin/users/${userId}/totp/reset`, input);
       },
       onSuccess: invalidate,
     }),

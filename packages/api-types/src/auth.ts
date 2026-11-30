@@ -221,6 +221,56 @@ export interface AuthResult {
    * the login can do anything. `permissions` is empty until it is.
    */
   mustChangePassword: boolean;
+  /**
+   * Two-step sign-in is required of this account and not set up yet (POST
+   * /auth/totp/setup, then /auth/totp/confirm). Like `mustChangePassword`,
+   * `permissions` is empty until it is.
+   */
+  mustEnrollTotp: boolean;
+  /** Present when a recovery code was used to sign in: how many are left. */
+  recoveryCodesLeft?: number;
+}
+
+/**
+ * POST /auth/login's answer for an account with two-step sign-in on: the
+ * password was right, and a code is owed. Send it with the code to POST
+ * /auth/login/totp before `expiresAt`.
+ */
+export interface TotpChallenge {
+  totpRequired: true;
+  challengeToken: string;
+  expiresAt: string;
+}
+
+/** What POST /auth/login answers: a session, or the request for a code. */
+export type PasswordLoginResult = AuthResult | TotpChallenge;
+
+export const isTotpChallenge = (r: PasswordLoginResult): r is TotpChallenge =>
+  (r as TotpChallenge).totpRequired === true;
+
+/** POST /auth/totp/setup: the new secret, as text and as a QR code to scan. */
+export interface TotpSetup {
+  /** Base32, for typing into an app by hand. */
+  secret: string;
+  otpauthUrl: string;
+  /** `data:image/svg+xml;base64,...` — put it straight in an `<img>`. */
+  qrCodeDataUrl: string;
+}
+
+/** POST /auth/totp/confirm: it is on; the recovery codes, shown this once; a fresh session. */
+export interface TotpConfirmResult extends AuthResult {
+  recoveryCodes: string[];
+}
+
+/** GET /auth/totp. */
+export interface TotpStatus {
+  /** The server can do two-step sign-in at all. */
+  available: boolean;
+  enabled: boolean;
+  enabledAt: string | null;
+  /** Required of this account by the server's policy. */
+  required: boolean;
+  recoveryCodesLeft: number;
 }
 
 export interface AuthenticatedUser {
