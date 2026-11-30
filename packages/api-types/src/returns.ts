@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from './zod';
 
 // Mirrors packages/commerce/src/modules/returns/dto.ts and
 // merchant-returns.service.ts. Browser-safe copy: this package never imports

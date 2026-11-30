@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from './zod';
 
 // Mirrors packages/commerce/src/modules/stores/dto.ts for client-side validation.
 // Browser-safe copy: this package never imports the backend packages.
@@ -40,7 +40,7 @@ export const GHANA_REGIONS = [
 export type GhanaRegion = (typeof GHANA_REGIONS)[number];
 
 export const createStoreSchema = z.object({
-  merchant_id: z.string().uuid(),
+  merchant_id: z.guid(),
   slug,
   display_name: z.string().trim().min(1).max(200),
   about: z.string().trim().max(5000).optional(),
@@ -53,8 +53,8 @@ export const createStoreSchema = z.object({
   region: z.enum(GHANA_REGIONS).nullable().optional(),
   /** What the shop mainly sells, as a slug from `GET /storefront/categories`. */
   primary_category_slug: z.string().trim().min(1).max(120).optional(),
-  policies: z.record(z.unknown()).optional(),
-  metadata: z.record(z.unknown()).optional(),
+  policies: z.record(z.string(), z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 });
 export type CreateStoreInput = z.infer<typeof createStoreSchema>;
 

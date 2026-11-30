@@ -146,10 +146,10 @@ export const signupCompleteSchema = z.object({
   date_of_birth: adultDateOfBirth,
   consents: z.object({
     data_processing: z.literal(true, {
-      errorMap: () => ({ message: 'Consent to data processing is required to open an account' }),
+      error: 'Consent to data processing is required to open an account',
     }),
     credit_scoring: z.literal(true, {
-      errorMap: () => ({ message: 'Consent to credit checks is required to pay in instalments' }),
+      error: 'Consent to credit checks is required to pay in instalments',
     }),
     marketing: z.boolean().default(false),
   }),
@@ -247,10 +247,10 @@ export const signupVerifySchema = z.object({
   date_of_birth: adultDateOfBirth,
   consents: z.object({
     data_processing: z.literal(true, {
-      errorMap: () => ({ message: 'Consent to data processing is required to open an account' }),
+      error: 'Consent to data processing is required to open an account',
     }),
     credit_scoring: z.literal(true, {
-      errorMap: () => ({ message: 'Consent to credit checks is required to pay in instalments' }),
+      error: 'Consent to credit checks is required to pay in instalments',
     }),
     marketing: z.boolean().default(false),
   }),

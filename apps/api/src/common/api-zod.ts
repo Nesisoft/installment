@@ -1,8 +1,7 @@
 import { applyDecorators } from '@nestjs/common';
 import { ApiBody } from '@nestjs/swagger';
 import type { SchemaObject } from '@nestjs/swagger/dist/interfaces/open-api-spec.interface';
-import type { ZodTypeAny } from 'zod';
-import { zodToJsonSchema } from 'zod-to-json-schema';
+import { z } from 'zod';
 
 /**
  * Attaches an OpenAPI request-body schema derived from a Zod schema.
@@ -10,18 +9,20 @@ import { zodToJsonSchema } from 'zod-to-json-schema';
  * Request bodies are validated by Zod *inside* the domain services, so the
  * controllers type them as `unknown`. This decorator makes the live Swagger UI
  * (`/docs`) and the published `docs/api/openapi.json` document the exact shape a
- * client must send, without changing how validation works. Schemas are inlined
- * (no `$ref`) against the OpenAPI-3 target so each operation renders standalone.
+ * client must send, without changing how validation works.
+ *
+ * Zod's own JSON Schema export, for OpenAPI 3.0: the input side (what a client
+ * sends, before transforms, with defaulted fields optional), every schema
+ * inlined (no `$ref`) so each operation renders standalone, and anything JSON
+ * Schema cannot express (a refinement, a transform) left out rather than
+ * failing the boot.
  */
-// zod-to-json-schema's generic return type can blow tsc's instantiation depth
-// (TS2589) when called with a plain ZodTypeAny. We only need a plain schema
-// object here, so call through a simply-typed alias.
-const toJsonSchema = zodToJsonSchema as unknown as (
-  schema: ZodTypeAny,
-  options?: { target?: 'openApi3'; $refStrategy?: 'none' },
-) => SchemaObject;
-
-export function ApiZodBody(schema: ZodTypeAny, description?: string) {
-  const jsonSchema = toJsonSchema(schema, { target: 'openApi3', $refStrategy: 'none' });
+export function ApiZodBody(schema: z.ZodType, description?: string) {
+  const jsonSchema = z.toJSONSchema(schema, {
+    target: 'openapi-3.0',
+    io: 'input',
+    reused: 'inline',
+    unrepresentable: 'any',
+  }) as SchemaObject;
   return applyDecorators(ApiBody({ schema: jsonSchema, description }));
 }

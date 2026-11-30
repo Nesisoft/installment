@@ -4,7 +4,7 @@ import { ghanaCity, ghanaRegion, slugSchema } from '@installment/core';
 export const STORE_STATUSES = ['draft', 'active', 'suspended'] as const;
 
 export const createStoreSchema = z.object({
-  merchant_id: z.string().uuid(),
+  merchant_id: z.guid(),
   slug: slugSchema,
   display_name: z.string().trim().min(1).max(200),
   about: z.string().trim().max(5000).optional(),
@@ -32,8 +32,8 @@ export const createStoreSchema = z.object({
    * foreign key and refuses one that is not a real top-level category.
    */
   primary_category_slug: z.string().trim().min(1).max(120).optional(),
-  policies: z.record(z.unknown()).optional(),
-  metadata: z.record(z.unknown()).optional(),
+  policies: z.record(z.string(), z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 });
 export type CreateStoreInput = z.infer<typeof createStoreSchema>;
 
@@ -71,7 +71,7 @@ export const listStoresSchema = z.object({
    * could not, so the only way to activate a signed-up merchant's shop was a
    * hand-rolled request.
    */
-  merchant_id: z.string().uuid().optional(),
+  merchant_id: z.guid().optional(),
   limit: z.number().int().min(1).max(200).default(50),
   offset: z.number().int().min(0).default(0),
 });

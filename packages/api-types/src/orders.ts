@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from './zod';
 
 // Mirrors packages/commerce/src/modules/orders/dto.ts for client-side
 // validation. Browser-safe copy: no backend imports.
@@ -23,7 +23,7 @@ export type UpdateAddressInput = z.infer<typeof updateAddressSchema>;
 // --- Cart -------------------------------------------------------------------
 
 export const addCartItemSchema = z.object({
-  variant_id: z.string().uuid(),
+  variant_id: z.guid(),
   quantity: z.number().int().min(1).max(1000).default(1),
 });
 export type AddCartItemInput = z.infer<typeof addCartItemSchema>;
@@ -38,8 +38,8 @@ export type SetCartItemQuantityInput = z.infer<typeof setCartItemQuantitySchema>
 export const checkoutSchema = z
   .object({
     payment_type: z.enum(['full', 'installment']),
-    shipping_address_id: z.string().uuid().optional(),
-    plan_template_id: z.string().uuid().optional(),
+    shipping_address_id: z.guid().optional(),
+    plan_template_id: z.guid().optional(),
   })
   .refine((v) => v.payment_type !== 'installment' || !!v.plan_template_id, {
     message: 'installment checkout requires plan_template_id',

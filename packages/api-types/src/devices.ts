@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from './zod';
 
 // Mirrors packages/core/src/modules/notifications/devices.service.ts.
 // Browser-safe copy: this package never imports the backend packages.

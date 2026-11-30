@@ -17,7 +17,7 @@ export const registerCustomerSchema = z.object({
   phone: ghPhoneNumber,
   date_of_birth: isoDate.optional(),
   consents: consentFlags,
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 });
 export type RegisterCustomerInput = z.infer<typeof registerCustomerSchema>;
 
@@ -28,7 +28,7 @@ export const updateCustomerSchema = z
     email: z.string().email(),
     phone: ghPhoneNumber,
     date_of_birth: isoDate,
-    metadata: z.record(z.unknown()),
+    metadata: z.record(z.string(), z.unknown()),
   })
   .partial();
 export type UpdateCustomerInput = z.infer<typeof updateCustomerSchema>;

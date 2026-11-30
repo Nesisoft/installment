@@ -7,6 +7,7 @@ import {
   PERMISSIONS,
   REFUND_QUEUES,
   registerDeviceSchema,
+  updateMerchantSchema,
 } from '@installment/core';
 import {
   CATALOG_PERMISSIONS,
@@ -40,6 +41,7 @@ import {
   requestReturnSchema as mirroredRequestReturnSchema,
   REFUND_QUEUES as MIRRORED_REFUND_QUEUES,
   EMPLOYMENT_VERIFICATION_METHODS as MIRRORED_EMPLOYMENT_VERIFICATION_METHODS,
+  updateMerchantSchema as mirroredUpdateMerchantSchema,
 } from '@installment/api-types';
 
 /**
@@ -317,5 +319,19 @@ describe('api-types mirrors the backend contract', () => {
     // The CHECK on `push_devices.platform` is this list, so a mirror that
     // gained one would let the app post a value the database refuses.
     expect([...MIRRORED_DEVICE_PLATFORMS]).toEqual(registerDeviceSchema.shape.platform.options);
+  });
+
+  it('patches a merchant the same way on both sides, leaving out what the patch leaves out', () => {
+    // Both are built with withoutDefaults(): under Zod 4 a bare .partial() would
+    // fill the create-time defaults into every patch.
+    for (const patch of [
+      {},
+      { business_name: 'Renamed' },
+      { default_mdr_bps: 350 },
+      { mdr_bps_override: null },
+    ]) {
+      expect(mirroredUpdateMerchantSchema.parse(patch)).toEqual(updateMerchantSchema.parse(patch));
+      expect(updateMerchantSchema.parse(patch)).toEqual(patch);
+    }
   });
 });

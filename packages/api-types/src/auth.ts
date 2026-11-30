@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from './zod';
 import type { Permission, UserType } from './enums';
 import { GHANA_REGIONS } from './stores';
 
@@ -101,10 +101,10 @@ export const signupVerifySchema = z.object({
   date_of_birth: dateOfBirthSchema,
   consents: z.object({
     data_processing: z.literal(true, {
-      errorMap: () => ({ message: 'Please agree to how we use your data' }),
+      error: 'Please agree to how we use your data',
     }),
     credit_scoring: z.literal(true, {
-      errorMap: () => ({ message: 'Please agree to the credit check' }),
+      error: 'Please agree to the credit check',
     }),
     marketing: z.boolean().default(false),
   }),
@@ -133,10 +133,10 @@ export const signupCompleteSchema = z.object({
   date_of_birth: dateOfBirthSchema,
   consents: z.object({
     data_processing: z.literal(true, {
-      errorMap: () => ({ message: 'Please agree to how we use your data' }),
+      error: 'Please agree to how we use your data',
     }),
     credit_scoring: z.literal(true, {
-      errorMap: () => ({ message: 'Please agree to the credit check' }),
+      error: 'Please agree to the credit check',
     }),
     marketing: z.boolean().default(false),
   }),

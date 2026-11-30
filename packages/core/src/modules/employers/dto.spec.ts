@@ -6,6 +6,7 @@ import {
   recordPayrollConsentSchema,
   transitionEmployerSchema,
   transitionEmploymentSchema,
+  updateEmployerSchema,
 } from './dto';
 
 describe('createEmployerSchema', () => {
@@ -77,5 +78,15 @@ describe('transitionEmploymentSchema + recordPayrollConsentSchema', () => {
   it('defaults payroll consent to granted=true', () => {
     expect(recordPayrollConsentSchema.parse({})).toEqual({ granted: true });
     expect(recordPayrollConsentSchema.parse({ granted: false })).toEqual({ granted: false });
+  });
+});
+
+describe('updateEmployerSchema', () => {
+  it('does not reset the payroll cycle a patch never mentioned', () => {
+    // .partial() alone would, under Zod 4, fill payroll_cycle with 'monthly'.
+    expect(updateEmployerSchema.parse({ name: 'Renamed' })).toEqual({ name: 'Renamed' });
+    expect(updateEmployerSchema.parse({ payroll_cycle: 'weekly' })).toEqual({
+      payroll_cycle: 'weekly',
+    });
   });
 });

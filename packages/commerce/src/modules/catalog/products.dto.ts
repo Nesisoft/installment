@@ -6,7 +6,7 @@ const pesewas = z.number().int().min(0);
 
 export const variantInputSchema = z.object({
   sku: z.string().trim().min(1).max(64),
-  option_values: z.record(z.unknown()).optional(),
+  option_values: z.record(z.string(), z.unknown()).optional(),
   price_pesewas: pesewas.nullable().optional(),
   barcode: z.string().trim().min(1).max(64).optional(),
   /** Initial on-hand stock for this variant's inventory row. */
@@ -22,10 +22,10 @@ export const imageInputSchema = z.object({
 export type ImageInput = z.infer<typeof imageInputSchema>;
 
 export const createProductSchema = z.object({
-  store_id: z.string().uuid(),
+  store_id: z.guid(),
   title: z.string().trim().min(1).max(300),
   description: z.string().trim().max(20_000).optional(),
-  category_id: z.string().uuid().optional(),
+  category_id: z.guid().optional(),
   base_price_pesewas: pesewas,
   /**
    * The "was" price a discount is measured against.
@@ -53,17 +53,17 @@ export const createProductSchema = z.object({
    */
   deal_ends_at: z.string().datetime({ offset: true }).nullable().optional(),
   status: z.enum(PRODUCT_STATUSES).optional(),
-  attributes: z.record(z.unknown()).optional(),
+  attributes: z.record(z.string(), z.unknown()).optional(),
   variants: z.array(variantInputSchema).max(100).optional(),
   images: z.array(imageInputSchema).max(50).optional(),
-  plan_template_ids: z.array(z.string().uuid()).max(50).optional(),
+  plan_template_ids: z.array(z.guid()).max(50).optional(),
 });
 export type CreateProductInput = z.infer<typeof createProductSchema>;
 
 export const updateProductSchema = z.object({
   title: z.string().trim().min(1).max(300).optional(),
   description: z.string().trim().max(20_000).nullable().optional(),
-  category_id: z.string().uuid().nullable().optional(),
+  category_id: z.guid().nullable().optional(),
   base_price_pesewas: pesewas.optional(),
   /**
    * The "was" price a discount is measured against.
@@ -91,7 +91,7 @@ export const updateProductSchema = z.object({
    */
   deal_ends_at: z.string().datetime({ offset: true }).nullable().optional(),
   status: z.enum(PRODUCT_STATUSES).optional(),
-  attributes: z.record(z.unknown()).optional(),
+  attributes: z.record(z.string(), z.unknown()).optional(),
 });
 export type UpdateProductInput = z.infer<typeof updateProductSchema>;
 
@@ -131,14 +131,14 @@ export const takeDownProductSchema = z.object({
 export type TakeDownProductInput = z.infer<typeof takeDownProductSchema>;
 
 export const setPlanOffersSchema = z.object({
-  plan_template_ids: z.array(z.string().uuid()).max(50),
+  plan_template_ids: z.array(z.guid()).max(50),
 });
 export type SetPlanOffersInput = z.infer<typeof setPlanOffersSchema>;
 
 export const listProductsSchema = z.object({
-  store_id: z.string().uuid().optional(),
-  merchant_id: z.string().uuid().optional(),
-  category_id: z.string().uuid().optional(),
+  store_id: z.guid().optional(),
+  merchant_id: z.guid().optional(),
+  category_id: z.guid().optional(),
   status: z.enum(PRODUCT_STATUSES).optional(),
   /**
    * Only products with at least one active variant a customer cannot buy.

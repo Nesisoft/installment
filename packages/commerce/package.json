@@ -21,7 +21,7 @@
     "@installment/core": "workspace:*",
     "@installment/db": "workspace:*",
     "drizzle-orm": "^0.45.2",
-    "zod": "^3.24.1"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",

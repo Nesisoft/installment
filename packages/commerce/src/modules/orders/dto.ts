@@ -69,7 +69,7 @@ export type UpdateAddressInput = z.infer<typeof updateAddressSchema>;
 // --- Cart -------------------------------------------------------------------
 
 export const addCartItemSchema = z.object({
-  variant_id: z.string().uuid(),
+  variant_id: z.guid(),
   quantity: z.number().int().min(1).max(1000).default(1),
 });
 export type AddCartItemInput = z.infer<typeof addCartItemSchema>;
@@ -87,16 +87,16 @@ export const checkoutSchema = z
     /** `full` = pay now; `installment` = finance through the engine. */
     payment_type: z.enum(['full', 'installment']),
     /** Optional saved shipping address; must belong to the customer. */
-    shipping_address_id: z.string().uuid().optional(),
+    shipping_address_id: z.guid().optional(),
     /** Required for installment checkout — the plan the application is scored against. */
-    plan_template_id: z.string().uuid().optional(),
+    plan_template_id: z.guid().optional(),
     /**
      * How the customer takes delivery. Courier is priced from `delivery_zones`
      * against the shipping address; pickup at a hub is free.
      */
     fulfilment_method: z.enum(['courier', 'pickup']).default('courier'),
     /** Required for pickup — which hub to collect from. */
-    pickup_hub_id: z.string().uuid().optional(),
+    pickup_hub_id: z.guid().optional(),
   })
   .refine((v) => v.payment_type !== 'installment' || !!v.plan_template_id, {
     message: 'installment checkout requires plan_template_id',

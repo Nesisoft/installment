@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from './zod';
 import { phoneSchema } from './auth';
 
 // Mirrors packages/core/src/modules/customers/dto.ts. Phone validated loosely

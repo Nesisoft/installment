@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { withoutDefaults } from '../../shared/validators/without-defaults';
 
 const BUSINESS_MODELS = ['bnpl', 'layaway', 'hybrid', 'rent_to_own'] as const;
 
@@ -30,15 +31,15 @@ export const createMerchantSchema = z.object({
    * the MDR — that prices a plan, this prices a cash sale. Migration 0023.
    */
   commission_bps_override: z.number().int().min(0).max(2000).nullable().optional(),
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 });
 export type CreateMerchantInput = z.infer<typeof createMerchantSchema>;
 
 /**
- * Every field optional, and `.partial()` keeps the `.default()`s above from
- * firing — a rename must not reset terms it never mentioned.
+ * Every field optional, and none of the `.default()`s above — a rename must not
+ * reset terms it never mentioned (see withoutDefaults).
  */
-export const updateMerchantSchema = createMerchantSchema.partial();
+export const updateMerchantSchema = withoutDefaults(createMerchantSchema).partial();
 export type UpdateMerchantInput = z.infer<typeof updateMerchantSchema>;
 
 export const transitionMerchantSchema = z.object({

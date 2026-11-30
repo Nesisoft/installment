@@ -9,6 +9,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { AuthProvider, createQueryClient, useAuth } from '@installment/mobile-kit';
+import { configureZodForApps } from '@installment/api-types';
 import { fontMap } from '../src/theme/fonts';
 import { color } from '../src/theme/tokens';
 import { API_BASE_URL } from '../src/lib/config';
@@ -27,6 +28,10 @@ void SplashScreen.preventAutoHideAsync();
 // still reachable by keyboard and screen readers. On, an inactive screen is
 // `display: none` and `hidden`, as it already is on a phone.
 if (Platform.OS === 'web') enableScreens(true);
+
+// Signup validates against the API's own schemas. On the web the site's CSP
+// forbids eval, which Zod would otherwise try for speed (see configureZodForApps).
+configureZodForApps();
 
 const queryClient = createQueryClient();
 

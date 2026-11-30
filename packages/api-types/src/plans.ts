@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from './zod';
 import type { CustomerPlan, InstallmentScheduleRow } from './domain';
 
 export const recordManualPaymentSchema = z.object({

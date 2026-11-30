@@ -18,9 +18,9 @@ export const createMerchantUserSchema = z.object({
   name: z.string().trim().min(1).max(120),
   password,
   /** The merchant this login belongs to — scopes the merchant portal to it. */
-  merchant_id: z.string().uuid().optional(),
+  merchant_id: z.guid().optional(),
   roleNames,
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 });
 export type CreateMerchantUserInput = z.infer<typeof createMerchantUserSchema>;
 
@@ -29,7 +29,7 @@ export const createCustomerUserSchema = z.object({
   name: z.string().trim().min(1).max(120),
   email: z.string().email().optional(),
   roleNames,
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 });
 export type CreateCustomerUserInput = z.infer<typeof createCustomerUserSchema>;
 

@@ -4,7 +4,7 @@ import { slugSchema } from '@installment/core';
 export const createCategorySchema = z.object({
   name: z.string().trim().min(1).max(120),
   slug: slugSchema,
-  parent_id: z.string().uuid().optional(),
+  parent_id: z.guid().optional(),
   position: z.number().int().min(0).max(1_000_000).default(0),
 });
 export type CreateCategoryInput = z.infer<typeof createCategorySchema>;
@@ -12,7 +12,7 @@ export type CreateCategoryInput = z.infer<typeof createCategorySchema>;
 export const updateCategorySchema = z.object({
   name: z.string().trim().min(1).max(120).optional(),
   slug: slugSchema.optional(),
-  parent_id: z.string().uuid().nullable().optional(),
+  parent_id: z.guid().nullable().optional(),
   position: z.number().int().min(0).max(1_000_000).optional(),
   is_active: z.boolean().optional(),
 });
@@ -20,7 +20,7 @@ export type UpdateCategoryInput = z.infer<typeof updateCategorySchema>;
 
 export const listCategoriesSchema = z.object({
   /** Filter to direct children of this category id. */
-  parent_id: z.string().uuid().optional(),
+  parent_id: z.guid().optional(),
   /** Only top-level categories (parent_id IS NULL). Ignored if parent_id set. */
   top_level: z.boolean().optional(),
   active_only: z.boolean().optional(),

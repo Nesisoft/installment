@@ -29,8 +29,8 @@ export const listAdminProductsSchema = z.object({
     .union([z.boolean(), z.enum(['true', 'false'])])
     .transform((v) => v === true || v === 'true')
     .optional(),
-  store_id: z.string().uuid().optional(),
-  category_id: z.string().uuid().optional(),
+  store_id: z.guid().optional(),
+  category_id: z.guid().optional(),
   q: z.string().trim().max(100).optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),
   offset: z.coerce.number().int().min(0).default(0),

@@ -1,7 +1,8 @@
 import { z } from 'zod';
+import { withoutDefaults } from '../../shared/validators/without-defaults';
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'expected YYYY-MM-DD');
-const uuid = z.string().uuid();
+const uuid = z.guid();
 const SECTORS = ['public', 'private', 'ngo', 'university'] as const;
 const PAYROLL_CYCLES = ['weekly', 'biweekly', 'monthly'] as const;
 const SALARY_BANDS = ['unknown', 'low', 'mid', 'high'] as const;
@@ -15,11 +16,12 @@ export const createEmployerSchema = z.object({
   partnership_start_date: isoDate.optional(),
   contact_email: z.string().email().optional(),
   contact_phone: z.string().trim().min(7).max(20).optional(),
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 });
 export type CreateEmployerInput = z.infer<typeof createEmployerSchema>;
 
-export const updateEmployerSchema = createEmployerSchema.partial();
+/** Every field optional, without the create-time defaults (see withoutDefaults). */
+export const updateEmployerSchema = withoutDefaults(createEmployerSchema).partial();
 export type UpdateEmployerInput = z.infer<typeof updateEmployerSchema>;
 
 export const transitionEmployerSchema = z.object({
