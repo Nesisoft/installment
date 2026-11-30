@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   HttpCode,
   Param,
   Patch,
@@ -23,6 +24,7 @@ import {
   OrderPaymentService,
   CheckoutDecisionService,
   FulfilmentService,
+  renderOrderReceiptHtml,
 } from '@installment/commerce';
 import { CustomerNotFoundError, CustomerPlansService, CustomersService } from '@installment/core';
 import { ApiBearerAuth, ApiTags, ApiOperation } from '@nestjs/swagger';
@@ -256,6 +258,28 @@ export class MeCommerceController {
       order.pickup_hub_id ? this.fulfilment.pickupHub(order.pickup_hub_id) : Promise.resolve(null),
     ]);
     return { ...order, plan, schedule, pickup_hub: pickupHub };
+  }
+
+  /**
+   * The receipt for one of my orders paid in full. Paystack emails one, but a
+   * shopper who signed up with a phone number has no real address on file, so
+   * for them this is the only receipt there is. 409 for an order not yet paid,
+   * or one paid in instalments, whose payments each have their own receipt.
+   */
+  @Get('orders/:id/receipt')
+  @ApiOperation({ summary: 'Receipt for one of my orders paid in full' })
+  async orderReceipt(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.orders.receipt(await this.customerId(user), id);
+  }
+
+  @Get('orders/:id/receipt.html')
+  @Header('Content-Type', 'text/html; charset=utf-8')
+  @ApiOperation({ summary: 'Printable receipt for one of my orders paid in full' })
+  async orderReceiptHtml(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<string> {
+    return renderOrderReceiptHtml(await this.orders.receipt(await this.customerId(user), id));
   }
 
   // --- Addresses ------------------------------------------------------------

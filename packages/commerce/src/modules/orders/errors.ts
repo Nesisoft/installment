@@ -133,3 +133,15 @@ export class OrderNotFulfillableError extends Error {
     this.name = 'OrderNotFulfillableError';
   }
 }
+
+/**
+ * A receipt was asked for on an order that has none: one still awaiting
+ * payment, or one paid in instalments, whose payments each have their own
+ * receipt on the plan.
+ */
+export class OrderReceiptNotAvailableError extends Error {
+  constructor(orderId: string, reason: string) {
+    super(`Order "${orderId}" has no receipt: ${reason}`);
+    this.name = 'OrderReceiptNotAvailableError';
+  }
+}

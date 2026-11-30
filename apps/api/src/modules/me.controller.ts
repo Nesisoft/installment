@@ -18,6 +18,7 @@ import {
   PaymentService,
   renderReceiptHtml,
   renderStatementCsv,
+  renderStatementHtml,
   type Customer,
   PaymentLinkDispatcher,
   CardAuthorizationService,
@@ -74,6 +75,20 @@ export class MeController {
   ): Promise<string> {
     await this.assertOwnedPlan(id, user);
     return renderStatementCsv(await this.plans.getStatement(id));
+  }
+
+  @Get('plans/:id/statement.html')
+  @Header('Content-Type', 'text/html; charset=utf-8')
+  @ApiOperation({
+    summary: 'Printable statement for one of the customer’s own plans',
+    description: 'The schedule and every payment, as a page to print or save as a PDF.',
+  })
+  async statementHtml(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<string> {
+    await this.assertOwnedPlan(id, user);
+    return renderStatementHtml(await this.plans.getStatement(id));
   }
 
   @Get('installments/:scheduleId/receipt')

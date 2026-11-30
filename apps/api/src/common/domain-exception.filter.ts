@@ -105,6 +105,7 @@ export const NAME_STATUS: Record<string, number> = {
   // The first request with this key is still running; the client should retry.
   IdempotencyInProgressError: HttpStatus.CONFLICT,
   ReceiptNotAvailableError: HttpStatus.CONFLICT,
+  OrderReceiptNotAvailableError: HttpStatus.CONFLICT,
   LockAcquisitionError: HttpStatus.CONFLICT,
   CaseAlreadyClosedError: HttpStatus.CONFLICT,
   CaseNotSettledError: HttpStatus.UNPROCESSABLE_ENTITY,

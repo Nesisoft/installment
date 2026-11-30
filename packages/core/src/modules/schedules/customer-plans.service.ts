@@ -1043,7 +1043,8 @@ export class CustomerPlansService {
     }
     const plan = await this.get(installment.customer_plan_id);
     const { customerName, merchantName } = await this.loadParties(plan);
-    return buildReceipt({ plan, installment, customerName, merchantName, now });
+    const scheduleLength = (await this.getSchedule(plan.id)).length;
+    return buildReceipt({ plan, installment, customerName, merchantName, scheduleLength, now });
   }
 
   /** Resolves the customer + merchant display names for a plan. */
