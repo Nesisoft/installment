@@ -214,3 +214,34 @@ export interface SupportInfo {
   /** The seller website, for "Sell on Ejua". */
   sell_url: string | null;
 }
+
+/** The documents GET /storefront/legal/:document serves. */
+export const LEGAL_DOCUMENTS = ['shopper-terms', 'seller-terms', 'privacy'] as const;
+export type LegalDocumentId = (typeof LEGAL_DOCUMENTS)[number];
+
+/** A paragraph, or a list of short points. */
+export type LegalBlock = { kind: 'p'; text: string } | { kind: 'list'; items: string[] };
+
+/**
+ * GET /storefront/legal/:document — the shopper terms, the seller terms or the
+ * privacy policy. Served rather than built into the apps, so a corrected
+ * clause reaches every installed app with an API deploy, not a store release.
+ */
+export interface LegalDocument {
+  document: LegalDocumentId;
+  title: string;
+  /** Changes whenever the wording does, so an acceptance can name what was accepted. */
+  version: string;
+  /**
+   * `draft` until a lawyer has checked the wording; the apps then say it is
+   * not final. `in_force` once it applies, from `effective_date`.
+   */
+  status: 'draft' | 'in_force';
+  /** YYYY-MM-DD; null while a draft. */
+  effective_date: string | null;
+  /** YYYY-MM-DD the wording last changed. */
+  updated: string;
+  /** One plain paragraph above the sections: what this document is for. */
+  summary: string;
+  sections: { heading: string; blocks: LegalBlock[] }[];
+}

@@ -143,6 +143,8 @@ function Routes(): React.ReactElement | null {
         <Stack.Screen name="reviews/new" options={{ presentation: 'modal' }} />
         <Stack.Screen name="wallet" />
         <Stack.Screen name="support" />
+        <Stack.Screen name="terms" />
+        <Stack.Screen name="privacy" />
         <Stack.Screen name="payment-complete" options={{ animation: 'fade' }} />
       </Stack>
     </View>

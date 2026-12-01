@@ -213,6 +213,8 @@ export default function AccountScreen(): React.ReactElement {
             onPress={() => router.push('/addresses')}
           />
           <MenuRow label="Help & support" onPress={() => router.push('/support')} />
+          <MenuRow label="Terms" onPress={() => router.push('/terms')} />
+          <MenuRow label="Privacy policy" onPress={() => router.push('/privacy')} />
           {/* Inert rather than a button that goes nowhere: there is one
               language and one currency, and a dead tap is worse than a row. */}
           <MenuRow label="Language & currency" hint="English · GHS" last />

@@ -421,6 +421,16 @@ function Settings(): React.ReactElement {
           hint="Signs out other devices"
           onPress={() => router.push('/change-password')}
         />
+        <Row
+          label="Seller terms"
+          hint="Commission, payouts, returns"
+          onPress={() => router.push('/terms')}
+        />
+        <Row
+          label="Privacy policy"
+          hint="What Ejua keeps and why"
+          onPress={() => router.push('/privacy')}
+        />
       </Card>
 
       <Note eyebrow="One of these is not yours to set">
