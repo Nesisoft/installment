@@ -109,7 +109,7 @@ export function PlanDetailPage() {
   function onRecord(row: InstallmentScheduleRow) {
     if (
       !window.confirm(
-        `Record a manual payment for installment #${row.sequence_number} (${formatGhs(row.amount_due_pesewas)})?`,
+        `Record a manual payment for instalment #${row.sequence_number} (${formatGhs(row.amount_due_pesewas)})?`,
       )
     ) {
       return;
@@ -184,7 +184,7 @@ export function PlanDetailPage() {
 
       <PageHeader
         title="Plan"
-        description={`${formatGhs(p.order_amount_pesewas)} · ${p.business_model} · ${p.number_of_installments} installments`}
+        description={`${formatGhs(p.order_amount_pesewas)} · ${p.business_model} · ${p.number_of_installments} instalments`}
         actions={<StatusBadge status={p.status} />}
       />
 
@@ -233,7 +233,7 @@ export function PlanDetailPage() {
         <CardHeader>
           <CardTitle className="text-base">Schedule</CardTitle>
           <CardDescription>
-            Record out-of-band payments or refund a paid installment.
+            Record out-of-band payments or refund a paid instalment.
           </CardDescription>
         </CardHeader>
         <CardContent className="p-0">
@@ -242,7 +242,7 @@ export function PlanDetailPage() {
           ) : schedule.isError ? (
             <ErrorState error={schedule.error} onRetry={() => void schedule.refetch()} />
           ) : (schedule.data ?? []).length === 0 ? (
-            <EmptyState message="No installments." />
+            <EmptyState message="No instalments." />
           ) : (
             <Table>
               <TableHeader>
@@ -318,7 +318,7 @@ export function PlanDetailPage() {
         <Card className="border-destructive/40">
           <CardHeader>
             <CardTitle className="text-base">
-              Refund installment #{refunding.sequence_number} (
+              Refund instalment #{refunding.sequence_number} (
               {formatGhs(refunding.amount_paid_pesewas)})
             </CardTitle>
             <CardDescription>

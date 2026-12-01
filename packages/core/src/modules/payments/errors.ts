@@ -8,7 +8,7 @@ export class PaymentAttemptNotFoundError extends Error {
 /** The installment isn't in a state a charge can be initiated from. */
 export class InstallmentNotChargeableError extends Error {
   constructor(id: string, status: string) {
-    super(`Installment ${id} cannot be charged from status "${status}"`);
+    super(`Instalment ${id} cannot be charged from status "${status}"`);
     this.name = 'InstallmentNotChargeableError';
   }
 }
@@ -21,7 +21,7 @@ export class InstallmentNotChargeableError extends Error {
  */
 export class ChargeAlreadyInFlightError extends Error {
   constructor(scheduleId: string, reason: string) {
-    super(`A charge for installment ${scheduleId} is already in flight (${reason})`);
+    super(`A charge for instalment ${scheduleId} is already in flight (${reason})`);
     this.name = 'ChargeAlreadyInFlightError';
   }
 }

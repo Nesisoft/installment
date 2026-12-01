@@ -59,7 +59,7 @@ export const NOTIFICATION_TEMPLATES: Record<NotificationTemplateId, TemplateDef>
   pre_debit_reminder: {
     required: ['name', 'amount', 'date', 'provider', 'phone'],
     render: (v) =>
-      `Hi ${v.name}, GHS ${v.amount} for your installment is due ${v.date}. ` +
+      `Hi ${v.name}, GHS ${v.amount} for your instalment is due ${v.date}. ` +
       `Please keep your ${String(v.provider).toUpperCase()} wallet ${v.phone} funded so the debit goes through. - ${SIGNOFF}`,
     push: (v) => ({
       title: `GHS ${v.amount} due ${v.date}`,
@@ -73,7 +73,7 @@ export const NOTIFICATION_TEMPLATES: Record<NotificationTemplateId, TemplateDef>
   pre_debit_reminder_card: {
     required: ['name', 'amount', 'date', 'card'],
     render: (v) =>
-      `Hi ${v.name}, GHS ${v.amount} for your installment is due ${v.date}. ` +
+      `Hi ${v.name}, GHS ${v.amount} for your instalment is due ${v.date}. ` +
       `We will charge your ${v.card}. - ${SIGNOFF}`,
     push: (v) => ({
       title: `GHS ${v.amount} due ${v.date}`,
@@ -87,7 +87,7 @@ export const NOTIFICATION_TEMPLATES: Record<NotificationTemplateId, TemplateDef>
   pre_debit_reminder_manual: {
     required: ['name', 'amount', 'date'],
     render: (v) =>
-      `Hi ${v.name}, GHS ${v.amount} for your installment is due ${v.date}. ` +
+      `Hi ${v.name}, GHS ${v.amount} for your instalment is due ${v.date}. ` +
       `It will not be collected automatically, so please pay it in the app. - ${SIGNOFF}`,
     push: (v) => ({
       title: `GHS ${v.amount} due ${v.date}`,
@@ -97,12 +97,12 @@ export const NOTIFICATION_TEMPLATES: Record<NotificationTemplateId, TemplateDef>
   payment_link: {
     required: ['name', 'amount', 'url'],
     render: (v) =>
-      `Hi ${v.name}, your GHS ${v.amount} installment is due. Pay securely here: ${v.url} - ${SIGNOFF}`,
+      `Hi ${v.name}, your GHS ${v.amount} instalment is due. Pay securely here: ${v.url} - ${SIGNOFF}`,
     // No URL in the push body: the app opens its own payment screen, and a
     // notification carrying a payment link is the exact shape of a phishing
     // message we would rather customers never learn to trust.
     push: (v) => ({
-      title: `GHS ${v.amount} installment due`,
+      title: `GHS ${v.amount} instalment due`,
       body: 'Tap to pay now.',
     }),
   },
@@ -119,7 +119,7 @@ export const NOTIFICATION_TEMPLATES: Record<NotificationTemplateId, TemplateDef>
   payment_failed: {
     required: ['name', 'amount'],
     render: (v) =>
-      `Hi ${v.name}, we couldn't debit GHS ${v.amount} for your installment. ` +
+      `Hi ${v.name}, we couldn't debit GHS ${v.amount} for your instalment. ` +
       `We'll try again shortly, or you can pay via the link we send. - ${SIGNOFF}`,
     push: (v) => ({
       title: `GHS ${v.amount} debit did not go through`,
@@ -129,7 +129,7 @@ export const NOTIFICATION_TEMPLATES: Record<NotificationTemplateId, TemplateDef>
   collections_soft_reminder: {
     required: ['name', 'amount'],
     render: (v) =>
-      `Hi ${v.name}, your installment of GHS ${v.amount} is overdue. ` +
+      `Hi ${v.name}, your instalment of GHS ${v.amount} is overdue. ` +
       `Please pay today to avoid further action. - ${SIGNOFF}`,
     push: (v) => ({
       title: `GHS ${v.amount} is overdue`,
@@ -139,7 +139,7 @@ export const NOTIFICATION_TEMPLATES: Record<NotificationTemplateId, TemplateDef>
   collections_firm_reminder: {
     required: ['name', 'amount'],
     render: (v) =>
-      `Hi ${v.name}, your GHS ${v.amount} installment is now several days overdue. ` +
+      `Hi ${v.name}, your GHS ${v.amount} instalment is now several days overdue. ` +
       `Pay promptly to keep your account in good standing. - ${SIGNOFF}`,
     push: (v) => ({
       title: `GHS ${v.amount} is several days overdue`,

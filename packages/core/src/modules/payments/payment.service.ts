@@ -650,7 +650,7 @@ export class PaymentService {
         // let a second caller through: it read a stale attempt_count, derived a
         // different idempotency key and reference, and slipped past
         // UNIQUE(idempotency_key) to issue a second live charge.
-        throw new ChargeAlreadyInFlightError(id, 'installment is already processing');
+        throw new ChargeAlreadyInFlightError(id, 'instalment is already processing');
       case 'pending':
         await this.schedules.applyEvent(id, 'due_date_reached', actor);
         await this.schedules.applyEvent(id, 'debit_initiated', actor);

@@ -146,11 +146,11 @@ export function CollectionsDetailPage() {
             ) : null}
             {schedule ? (
               <Field
-                label="Installment"
+                label="Instalment"
                 value={`#${schedule.sequence_number} · ${formatGhs(schedule.amount_due_pesewas)} · due ${formatDate(schedule.due_date)}`}
               />
             ) : null}
-            {schedule ? <Field label="Installment status" value={schedule.status} /> : null}
+            {schedule ? <Field label="Instalment status" value={schedule.status} /> : null}
             <Field label="Plan" value={c.customer_plan_id} />
           </dl>
         </CardContent>

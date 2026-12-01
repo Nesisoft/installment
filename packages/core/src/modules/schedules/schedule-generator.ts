@@ -97,7 +97,7 @@ export class ScheduleGenerator {
     const installmentsTotal = financed.add(interest).add(fees).toNumber();
     if (installmentsTotal < n) {
       throw new ScheduleGenerationError(
-        `financed total ${installmentsTotal} is too small to split into ${n} installments`,
+        `financed total ${installmentsTotal} is too small to split into ${n} instalments`,
       );
     }
 
