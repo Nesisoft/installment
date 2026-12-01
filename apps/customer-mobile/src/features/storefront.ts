@@ -10,6 +10,8 @@ import { DEFAULT_CITY } from '../lib/config';
 import type {
   DeliveryQuote,
   HomeFeed,
+  LegalDocument,
+  LegalDocumentId,
   Paginated,
   PickupHub,
   PlanQuote,
@@ -297,6 +299,20 @@ export function bestQuote(quotes: PlanQuote[] | undefined): PlanQuote | null {
  * so a new number reaches every installed app without a release. Each field is
  * null until the deployment sets it.
  */
+/**
+ * The shopper terms, the seller terms or the privacy policy. Served by the API
+ * so corrected wording reaches the app without a release; public, so signup
+ * can link to them before there is an account.
+ */
+export function useLegalDocument(document: LegalDocumentId): UseQueryResult<LegalDocument> {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['legal', document],
+    queryFn: async () => (await api.get<LegalDocument>(`/storefront/legal/${document}`)).data,
+    staleTime: 30 * 60_000,
+  });
+}
+
 export function useSupportInfo(): UseQueryResult<SupportInfo> {
   const api = useApi();
   return useQuery({

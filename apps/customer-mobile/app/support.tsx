@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
 import { Card, Header, Icon, Loading, Screen, SectionLabel, Text } from '../src/components';
 import { useSupportInfo } from '../src/features/storefront';
 import { contactOptions } from '../src/lib/support';
@@ -36,8 +37,9 @@ const FAQ: { q: string; a: string }[] = [
   {
     q: 'Can I return an order?',
     a:
-      "Yes, from the order's page: while it is on its way, or within 7 days of delivery unless the " +
-      'order says otherwise. The seller decides. If they accept, you are refunded the way you paid.',
+      "An order paid in full, yes: from the order's page, while it is on its way or within 7 days " +
+      'of delivery unless the order says otherwise. The seller decides. If they accept, you are ' +
+      'refunded the way you paid. For an order paid in instalments, contact us.',
   },
   {
     q: 'Why do you ask for my Ghana Card?',
@@ -129,6 +131,20 @@ export default function SupportScreen(): React.ReactElement {
             );
           })}
         </Card>
+
+        {/* Here as well as under Account: Help is reachable signed out. */}
+        <View style={styles.legal}>
+          <Pressable accessibilityRole="link" onPress={() => router.push('/terms')} hitSlop={8}>
+            <Text variant="smallMedium" tone="accent">
+              Terms
+            </Text>
+          </Pressable>
+          <Pressable accessibilityRole="link" onPress={() => router.push('/privacy')} hitSlop={8}>
+            <Text variant="smallMedium" tone="accent">
+              Privacy policy
+            </Text>
+          </Pressable>
+        </View>
       </View>
     </Screen>
   );
@@ -158,4 +174,5 @@ const styles = StyleSheet.create({
   },
   questionText: { flex: 1 },
   answer: { paddingBottom: space.md },
+  legal: { flexDirection: 'row', gap: space.xl, marginTop: space.lg },
 });

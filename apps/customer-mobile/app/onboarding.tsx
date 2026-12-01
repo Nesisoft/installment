@@ -343,9 +343,30 @@ export default function OnboardingScreen(): React.ReactElement {
                   Just looking? Browse first
                 </Text>
               </Pressable>
+              {/* Signup sends `data_processing` and `credit_scoring` consent on
+                  the strength of this line, so both documents are one tap away. */}
               <Text variant="tiny" tone="onDarkFaint" center style={styles.terms}>
-                By continuing you agree to Ejua's Terms and to a credit check when you choose to pay
-                in instalments.
+                By continuing you agree to Ejua's{' '}
+                <Text
+                  variant="tiny"
+                  tone="onDark"
+                  accessibilityRole="link"
+                  onPress={() => router.push('/terms')}
+                  style={styles.inlineLink}
+                >
+                  Terms
+                </Text>{' '}
+                and{' '}
+                <Text
+                  variant="tiny"
+                  tone="onDark"
+                  accessibilityRole="link"
+                  onPress={() => router.push('/privacy')}
+                  style={styles.inlineLink}
+                >
+                  Privacy policy
+                </Text>
+                , and to a credit check when you choose to pay in instalments.
               </Text>
               {/* Help is for whoever cannot get in as much as for whoever has:
                   this is where a signed-out shopper lands. */}
@@ -462,5 +483,6 @@ const styles = StyleSheet.create({
   error: { paddingHorizontal: 2 },
   browse: { alignItems: 'center', paddingVertical: space.md },
   terms: { marginTop: -space.sm },
+  inlineLink: { textDecorationLine: 'underline' },
   help: { alignSelf: 'center', paddingVertical: space.xs },
 });

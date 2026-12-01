@@ -236,6 +236,29 @@ export default function SignUpScreen(): React.ReactElement {
                   maxLength={60}
                 />
                 <ErrorLine error={error} />
+                <Text variant="small" tone="onDarkMuted">
+                  By creating your shop you agree to Ejua's{' '}
+                  <Text
+                    variant="small"
+                    tone="onDark"
+                    accessibilityRole="link"
+                    onPress={() => router.push('/terms')}
+                    style={styles.inlineLink}
+                  >
+                    Seller terms
+                  </Text>{' '}
+                  and{' '}
+                  <Text
+                    variant="small"
+                    tone="onDark"
+                    accessibilityRole="link"
+                    onPress={() => router.push('/privacy')}
+                    style={styles.inlineLink}
+                  >
+                    Privacy policy
+                  </Text>
+                  .
+                </Text>
                 <Button
                   label="Create my shop"
                   onPress={() => void createShop()}
@@ -283,5 +306,6 @@ const styles = StyleSheet.create({
   lede: { marginTop: space.sm, maxWidth: 360 },
   form: { marginTop: space.xxl, gap: space.lg },
   error: { marginTop: -space.xs },
+  inlineLink: { textDecorationLine: 'underline' },
   switch: { marginTop: space.xxl, paddingVertical: space.md, marginBottom: space.xl },
 });

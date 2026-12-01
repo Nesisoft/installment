@@ -413,7 +413,8 @@ function missedPaymentTerms(plan: CustomerPlan): string {
       : 'A payment is due on its date.';
   const fee =
     plan.late_fee_bps_per_week > 0
-      ? `After that a late fee of ${plan.late_fee_bps_per_week / 100}% per week applies to the amount overdue, capped at ${plan.late_fee_cap_bps / 100}% of the instalment.`
+      ? // A cap of 0 is no cap (late-fee.service.ts), not a cap of 0%.
+        `After that a late fee of ${plan.late_fee_bps_per_week / 100}% per week applies to the amount overdue${plan.late_fee_cap_bps > 0 ? `, capped at ${plan.late_fee_cap_bps / 100}% of the instalment` : ''}.`
       : 'There is no late fee on this plan.';
   return `${grace} ${fee}`;
 }

@@ -126,6 +126,9 @@ function Routes(): React.ReactElement | null {
           <Stack.Screen name="sign-up" />
           <Stack.Screen name="reset-password" />
         </Stack.Protected>
+        {/* Signed in or out: sign-up links here, and a seller reads them from Shop. */}
+        <Stack.Screen name="terms" />
+        <Stack.Screen name="privacy" />
       </Stack>
     </View>
   );

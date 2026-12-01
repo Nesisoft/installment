@@ -656,7 +656,7 @@ function Payout(): React.ReactElement {
           {/* A run below the floor writes no row at all — the seller sees no
               payout rather than a payout of zero, which is worth saying once
               here rather than leaving them to discover it. */}
-          {`Payouts run nightly, but only once you are owed at least ${ghs(profile.data.min_payout_pesewas)}. Below that nothing is sent and the balance rolls into the next run.`}
+          {`Payouts run every morning, but only once you are owed at least ${ghs(profile.data.min_payout_pesewas)}. Below that nothing is sent and the balance rolls into the next run.`}
         </Note>
       ) : null}
     </View>
