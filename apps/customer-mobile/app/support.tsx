@@ -37,8 +37,9 @@ const FAQ: { q: string; a: string }[] = [
   {
     q: 'Can I return an order?',
     a:
-      "Yes, from the order's page: while it is on its way, or within 7 days of delivery unless the " +
-      'order says otherwise. The seller decides. If they accept, you are refunded the way you paid.',
+      "An order paid in full, yes: from the order's page, while it is on its way or within 7 days " +
+      'of delivery unless the order says otherwise. The seller decides. If they accept, you are ' +
+      'refunded the way you paid. For an order paid in instalments, contact us.',
   },
   {
     q: 'Why do you ask for my Ghana Card?',

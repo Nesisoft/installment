@@ -747,7 +747,8 @@ function planTerms(quote: PlanQuote): string {
   const late =
     quote.late_fee_bps_per_week === 0
       ? 'There is no late fee on this plan.'
-      : `After that, a late fee of ${percent(quote.late_fee_bps_per_week)} a week applies, capped at ${percent(quote.late_fee_cap_bps)}.`;
+      : // A cap of 0 is no cap (late-fee.service.ts), not a cap of 0%.
+        `After that, a late fee of ${percent(quote.late_fee_bps_per_week)} a week applies${quote.late_fee_cap_bps > 0 ? `, capped at ${percent(quote.late_fee_cap_bps)}` : ''}.`;
 
   return `${grace} ${late}`;
 }

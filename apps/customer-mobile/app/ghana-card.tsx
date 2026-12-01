@@ -253,8 +253,8 @@ function StatusCard({
         <Text variant="smallMedium">Verify your Ghana Card</Text>
       </View>
       <Text variant="tiny" tone="muted">
-        A verified card raises the limit you can spread across instalments. It is the same card you
-        use for a SIM or a bank account.
+        You need a verified card to pay in instalments. It is the same card you use for a SIM or a
+        bank account.
       </Text>
     </Card>
   );
