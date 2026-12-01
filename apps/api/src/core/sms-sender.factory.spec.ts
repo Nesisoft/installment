@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { Logger } from '@nestjs/common';
 import { ArkeselSmsClient, HubtelSmsClient } from '@installment/sms-client';
 import type { ConfigService } from '@nestjs/config';
 import type { Env } from '../config/env.validation';
@@ -42,6 +43,36 @@ describe('createSmsSender', () => {
 
   it('falls back to the console sender in development', () => {
     expect(createSmsSender(configOf())).toBeInstanceOf(ConsoleSmsSender);
+  });
+
+  it('warns at boot when the provider has no approved sender ID of its own', () => {
+    // The texts would go out as SMS_SENDER_ID, which the provider rejects
+    // unless that exact name is approved on the account.
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    try {
+      createSmsSender(
+        configOf({ SMS_PROVIDER: 'hubtel', HUBTEL_CLIENT_ID: 'cid', HUBTEL_CLIENT_SECRET: 's' }),
+      );
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringMatching(/HUBTEL_SENDER_ID is not set.*"Ejua"/),
+      );
+
+      warn.mockClear();
+      createSmsSender(
+        configOf({
+          SMS_PROVIDER: 'hubtel',
+          HUBTEL_CLIENT_ID: 'cid',
+          HUBTEL_CLIENT_SECRET: 's',
+          HUBTEL_SENDER_ID: 'Ejua',
+        }),
+      );
+      expect(warn).not.toHaveBeenCalled();
+
+      createSmsSender(configOf({ SMS_PROVIDER: 'arkesel', ARKESEL_API_KEY: 'key' }));
+      expect(warn).toHaveBeenCalledWith(expect.stringMatching(/ARKESEL_SENDER_ID is not set/));
+    } finally {
+      warn.mockRestore();
+    }
   });
 });
 
@@ -119,8 +150,8 @@ describe('ConsoleSmsSender', () => {
       'log',
     ).mockImplementation((m: string) => void logged.push(m));
 
-    const body = 'Your Installment verification code is 481920.';
-    await sender.send({ to: '+233244123456', sender: 'Installmt', message: body });
+    const body = 'Your Ejua verification code is 481920.';
+    await sender.send({ to: '+233244123456', sender: 'Ejua', message: body });
 
     // The body is the OTP. A log line containing it is a live credential.
     expect(logged[0]).not.toContain('481920');
@@ -137,14 +168,14 @@ describe('ConsoleSmsSender', () => {
       'log',
     ).mockImplementation((m: string) => void logged.push(m));
 
-    await sender.send({ to: '+233244123456', sender: 'Installmt', message: 'code 481920' });
+    await sender.send({ to: '+233244123456', sender: 'Ejua', message: 'code 481920' });
     expect(logged[0]).toContain('code 481920');
   });
 
   it('reports queued, not sent — nothing reached a carrier', async () => {
     const result = await new ConsoleSmsSender().send({
       to: '+233244123456',
-      sender: 'Installmt',
+      sender: 'Ejua',
       message: 'hi',
     });
     expect(result).toMatchObject({ status: 'queued' });

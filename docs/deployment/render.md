@@ -173,7 +173,9 @@ itself.
     ([`runbooks/payouts.md`](../runbooks/payouts.md)).
 - **Hubtel.**
   - You need the Client ID and Client Secret, and a **sender ID approved on your account**
-    (`HUBTEL_SENDER_ID`, 11 characters at most).
+    (`HUBTEL_SENDER_ID`, 11 characters at most). Register **Ejua**, the name every text is signed
+    with. Until Hubtel approves it, keep `HUBTEL_SENDER_ID` at a sender ID it has approved: texts
+    from any other are rejected. The API warns at boot when `HUBTEL_SENDER_ID` is blank.
   - The API refuses to start in production without a real SMS provider: shoppers and sellers sign in
     with a one-time code by text, so without one nobody could log in.
   - Arkesel works instead: `SMS_PROVIDER=arkesel` and `ARKESEL_API_KEY`.

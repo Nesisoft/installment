@@ -53,7 +53,7 @@ interface TemplateDef {
   push: (v: Record<string, string>) => PushCopy;
 }
 
-const SIGNOFF = 'Installment';
+const SIGNOFF = 'Ejua';
 
 export const NOTIFICATION_TEMPLATES: Record<NotificationTemplateId, TemplateDef> = {
   pre_debit_reminder: {

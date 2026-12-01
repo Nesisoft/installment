@@ -89,7 +89,7 @@ function stubGuard() {
         return { status: 'sent' };
       },
     },
-    smsSenderId: 'Installmt',
+    smsSenderId: 'Ejua',
     notifications: {
       send: async (input) => {
         notices.push({

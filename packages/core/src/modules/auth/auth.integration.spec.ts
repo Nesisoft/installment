@@ -74,7 +74,7 @@ describe.skipIf(!RUN_DB)('AuthService (integration)', () => {
       jwt,
       otp: new OtpService(new MemoryOtpStore()),
       sms,
-      smsSenderId: 'Installmt',
+      smsSenderId: 'Ejua',
     });
   }
 

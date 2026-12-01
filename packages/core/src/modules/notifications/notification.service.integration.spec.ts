@@ -34,7 +34,7 @@ describe.skipIf(!RUN_DB)('NotificationService (integration)', () => {
     const sms: NotificationSmsSender = {
       send: vi.fn(async () => ({ id: 'hubtel-123', status: 'sent' })),
     };
-    const notifier = new NotificationService(db, sms, 'Installmt');
+    const notifier = new NotificationService(db, sms, 'Ejua');
     const customerId = randomUUID();
 
     const { notification, status } = await notifier.sendToCustomer({
@@ -51,7 +51,7 @@ describe.skipIf(!RUN_DB)('NotificationService (integration)', () => {
     expect(notification.provider_message_id).toBe('hubtel-123');
     expect(notification.sent_at).not.toBeNull();
     expect(sms.send).toHaveBeenCalledWith(
-      expect.objectContaining({ to: '+233244000000', sender: 'Installmt' }),
+      expect.objectContaining({ to: '+233244000000', sender: 'Ejua' }),
     );
 
     const [persisted] = await load(notification.id);
@@ -64,7 +64,7 @@ describe.skipIf(!RUN_DB)('NotificationService (integration)', () => {
     // nobody had confirmed — and made the console sender, which delivers
     // nothing at all, indistinguishable from a real one.
     const sms: NotificationSmsSender = { send: vi.fn(async () => ({ id: 'arkesel-9' })) };
-    const notifier = new NotificationService(db, sms, 'Installmt');
+    const notifier = new NotificationService(db, sms, 'Ejua');
 
     const { notification, status } = await notifier.sendToCustomer({
       customerId: randomUUID(),
@@ -84,7 +84,7 @@ describe.skipIf(!RUN_DB)('NotificationService (integration)', () => {
         throw new Error('provider 500');
       }),
     };
-    const notifier = new NotificationService(db, sms, 'Installmt');
+    const notifier = new NotificationService(db, sms, 'Ejua');
 
     const { notification, status } = await notifier.send({
       recipientType: 'customer',
@@ -171,7 +171,7 @@ describe.skipIf(!RUN_DB)('NotificationService push companion (integration)', () 
     const { notifier: push, sent } = stubPush();
     const sms: NotificationSmsSender = { send: vi.fn(async () => ({ status: 'sent' })) };
 
-    await new NotificationService(db, sms, 'Installmt', push).sendToCustomer({
+    await new NotificationService(db, sms, 'Ejua', push).sendToCustomer({
       customerId,
       toAddress: '+233244000000',
       ...REMINDER,
@@ -182,7 +182,7 @@ describe.skipIf(!RUN_DB)('NotificationService push companion (integration)', () 
     expect(sent[0]?.to).toBe(token);
     // The push rendering, not the SMS sentence.
     expect(sent[0]?.title).toBe('GHS 250.00 due 2026-06-20');
-    expect(sent[0]?.body).not.toContain('- Installment');
+    expect(sent[0]?.body).not.toContain('- Ejua');
     expect(sent[0]?.data).toMatchObject({ kind: 'pre_debit_reminder' });
 
     // One row per channel: the log has to be able to answer "how was this
@@ -202,7 +202,7 @@ describe.skipIf(!RUN_DB)('NotificationService push companion (integration)', () 
       }),
     };
 
-    const { status } = await new NotificationService(db, sms, 'Installmt', push).sendToCustomer({
+    const { status } = await new NotificationService(db, sms, 'Ejua', push).sendToCustomer({
       customerId,
       toAddress: '+233244000000',
       ...REMINDER,
@@ -229,7 +229,7 @@ describe.skipIf(!RUN_DB)('NotificationService push companion (integration)', () 
     const { notifier: push, sent } = stubPush();
     const sms: NotificationSmsSender = { send: vi.fn(async () => ({ status: 'sent' })) };
 
-    await new NotificationService(db, sms, 'Installmt', push).sendToCustomer({
+    await new NotificationService(db, sms, 'Ejua', push).sendToCustomer({
       customerId,
       toAddress: '+233244000000',
       ...REMINDER,
@@ -247,7 +247,7 @@ describe.skipIf(!RUN_DB)('NotificationService push companion (integration)', () 
     const { notifier: push, sent } = stubPush();
     const sms: NotificationSmsSender = { send: vi.fn(async () => ({ status: 'sent' })) };
 
-    await new NotificationService(db, sms, 'Installmt', push).send({
+    await new NotificationService(db, sms, 'Ejua', push).send({
       recipientType: 'merchant',
       recipientId: customerId,
       toAddress: '+233244000000',
@@ -262,7 +262,7 @@ describe.skipIf(!RUN_DB)('NotificationService push companion (integration)', () 
     const { customerId } = await customerWithHandset();
     const sms: NotificationSmsSender = { send: vi.fn(async () => ({ status: 'sent' })) };
 
-    const { status } = await new NotificationService(db, sms, 'Installmt').sendToCustomer({
+    const { status } = await new NotificationService(db, sms, 'Ejua').sendToCustomer({
       customerId,
       toAddress: '+233244000000',
       ...REMINDER,
@@ -277,7 +277,7 @@ describe.skipIf(!RUN_DB)('NotificationService push companion (integration)', () 
     const { notifier: push, sent } = stubPush();
     const sms: NotificationSmsSender = { send: vi.fn(async () => ({ status: 'sent' })) };
 
-    await new NotificationService(db, sms, 'Installmt', push).sendToCustomer({
+    await new NotificationService(db, sms, 'Ejua', push).sendToCustomer({
       customerId,
       toAddress: '+233244000000',
       pushData: { planId: 'plan-1' },
@@ -296,7 +296,7 @@ describe.skipIf(!RUN_DB)('NotificationService push companion (integration)', () 
     const sms: NotificationSmsSender = { send: vi.fn(async () => ({ status: 'sent' })) };
 
     await expect(
-      new NotificationService(db, sms, 'Installmt', push).sendToCustomer({
+      new NotificationService(db, sms, 'Ejua', push).sendToCustomer({
         customerId,
         toAddress: '+233244000000',
         templateId: 'payment_succeeded',

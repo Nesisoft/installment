@@ -109,7 +109,7 @@ describe.skipIf(!RUN_DB)('signup gives the credit engine an age it can use (inte
       jwt,
       otp: new OtpService(new MemoryOtpStore()),
       sms,
-      smsSenderId: 'Installmt',
+      smsSenderId: 'Ejua',
       customers,
     });
     return { auth, sms };
