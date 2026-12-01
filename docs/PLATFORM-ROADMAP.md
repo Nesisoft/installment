@@ -4,7 +4,7 @@
 > **Owner:** Mr. Francis Anlimah · Nesisoft
 > **Supersedes the _direction_ of** [`DEVELOPMENT-PLAN.md`](./DEVELOPMENT-PLAN.md) (which remains the canonical record for the **engine**, Phases 1–10 — now merged to `main`).
 > **Design docs:** [`design/commerce-domain.md`](./design/commerce-domain.md) · [`design/mobile-apps.md`](./design/mobile-apps.md)
-> **Status, 2026-10-28:** Phases 11–15 are built and on `main`. Phase 16 (admin console, ops and
+> **Status, 2026-12-01:** Phases 11–15 are built and on `main`. Phase 16 (admin console, ops and
 > pilot launch) is in progress. §4 marks what each phase delivered; §6 holds the decisions still
 > open; §7 is what stands between here and the pilot.
 
@@ -158,6 +158,10 @@ design→engine reconciliation):
 **Deferred at the time, since built:** Ghana Card capture (#75), push delivery to customers and
 sellers (#69, #74), and returns (#76, #85).
 
+**Since:** the app is the shop website too, with a desktop layout, which retired
+`apps/customer-web` (#147, #148); Help & support with the support contacts (#159); receipts and
+statements (#160); and Terms and Privacy screens (#168).
+
 **Still deferred:** live courier position; disputes beyond a return; KYC tier 2, which since #104
 means a Ghana Card confirmed by the NIA — the NIA integration does not exist yet, so production
 runs `ManualReviewGhanaCardVerifier` and a reviewed card is tier 1; and a stored-value wallet
@@ -175,10 +179,15 @@ the plan finances (the order less its deposit):
 | ------------------------------------------- | ------------- |
 | A verified Ghana Card                       | GHS 250       |
 | + a verified job at a live partner employer | GHS 750       |
-| + payroll-deduction consent on that job     | GHS 2,000     |
+| + payroll-deduction consent on that job     | GHS 750       |
 
-Anyone who has borrowed before is scored on that record instead. See §6 item 9: the payroll tier
-assumes a collection channel that is not built yet.
+Anyone who has borrowed before is scored on that record instead. The payroll row was GHS 2,000
+until #164 lowered it to the employer tier, because nothing collects through an employer yet (§6
+item 9).
+
+The starter limit does not lift a hard gate. An account less than 30 days old is declined whatever
+its card (`gate.phone_age`), so a shopper who signs up today cannot pay in instalments for a month
+(§6 item 15).
 
 ### Phase 15 — Merchant Mobile App (Expo) — **built**
 
@@ -228,12 +237,25 @@ phone and waits 24 hours, with a notice (#127, #130).
   staff's. A password an administrator chose — at creation or a reset — is temporary and grants
   nothing until its owner replaces it. A password change or reset signs the account out everywhere
   else (`users.token_version`).
+- Staff two-step sign-in with an authenticator app, and recovery codes (#161).
+- Hardening: security headers on the API and the websites, a per-account sign-in limit and 413 for
+  oversized bodies (#157); dependency advisories patched (#156, #162), including the move to zod 4
+  (#163).
+- The late-fee and return-window sweeps run only where `ENABLE_SCHEDULED_WORKERS` is set (#153).
+- A seller whose phone did not take the push is texted about a new order (#158). Texts are signed
+  Ejua, and go out under its own sender ID once Hubtel approves it (#166).
+- Copy says "instalment" wherever a person reads it; code keeps "installment" (#167, see
+  `CONTRIBUTING.md`).
+- Terms for shoppers, terms for sellers and a privacy policy, served by the API and shown in both
+  apps and on both websites (#168). **Drafts**: written from what the code does, shown as drafts,
+  with what a lawyer must settle listed beside the wording (`apps/api/src/legal/documents.ts`).
 
 **Remaining:**
 
 - A partner API: partner credentials, routes scoped to the partner, decisions made by scoring
   rather than the caller, and outbound webhooks — see
   [`partner-integration.md`](./partner-integration.md) §3. Not needed for a marketplace pilot.
+- A lawyer's review of the three drafts, and registration with the Data Protection Commission.
 - The pilot itself: a pilot merchant, a pilot buyer, and the first real transactions.
 
 ---
@@ -308,6 +330,33 @@ out of the build. Struck-through items are settled; the text after each says how
 14. ~~**Escrow for seller refunds**~~ **Decided against.** Sellers are paid daily; a seller whose
     balance goes negative after returns is watched and alerted on instead (#135).
 
+Items 15–21 came out of checking the code for the legal drafts (#168). Each needs a decision
+before it needs code.
+
+15. **New accounts wait 30 days for instalments.** `gate.phone_age` needs `phone_first_seen_at`
+    to be 30 days old, and that column is only ever the moment the account was created; the starter
+    limit does not lift a gate. A pilot buyer who signs up on the day can pay in full but not in
+    instalments. The rule's settings are the code's (§6 item 9 explains why), so changing the 30
+    days means a new ruleset version.
+16. **Late fees stop growing after about a week.** The fee accrues only on instalments not yet in
+    collections, and the 08:00 collections sweep moves one past its grace period to `overdue` and
+    then `in_collections` in the same run. So whatever a plan's weekly rate, about one week of fee
+    accrues. Decide the policy, then make the code and the plan screens say the same thing.
+17. **Defaulted plans are still auto-debited.** `listDueForAutoDebit` does not look at the plan's
+    status, so the remaining instalments of a written-off plan keep being charged.
+18. **Data-protection tooling.**
+    - Shoppers and sellers cannot export or delete their data, or withdraw a consent, themselves.
+    - Nothing deletes data on a schedule.
+    - Opening a Ghana Card photo is not audited, and Ghana Card numbers sit in plain text in audit
+      metadata.
+    - Which version of the terms a shopper agreed to is not recorded.
+19. **Saved cards.** A card is saved for reuse after any payment Paystack marks reusable, with no
+    opt-in, and no screen removes one (`DELETE /me/cards/:cardId` exists).
+20. **Counter-offers** are scored, but nothing lets a shopper accept one (`acceptCounterOffer` has
+    no caller).
+21. **Layaway and ownership.** A seller is told to pack a layaway order on approval, before it is
+    paid off, and no plan type models who owns the goods while instalments are owed.
+
 ---
 
 ## 7. Immediate next step
@@ -315,13 +364,21 @@ out of the build. Struck-through items are settled; the text after each says how
 Close out Phase 16 and run the pilot:
 
 1. A test deployment on Render ([`deployment/render.md`](./deployment/render.md)), every app tried
-   end to end on Paystack's test keys.
-2. Settle §6 item 13 before real money moves: the receipt domain is unregistered. (Item 9, the
-   payroll tier lending against a collection channel that does not exist, is settled: lowered
-   until employers remit.)
+   end to end on Paystack's test keys. Check the settings carried over from before:
+   `CREDIT_STARTER_MAX_FINANCED_PAYROLL_GHS` is not 2000 and `SMS_SENDER_ID` is not `Installmt`;
+   `TOTP_ENCRYPTION_KEY`, `STAFF_TOTP_REQUIRED_FOR` and `SUPPORT_*` are set.
+2. Settle §6 item 13 before real money moves: the receipt domain is unregistered.
 3. Paystack transfers enabled on the live account — in test mode every payout was refused with
    "You cannot initiate third party payouts as a starter business"
    ([`runbooks/payouts.md`](./runbooks/payouts.md)).
-4. Pilot: one merchant, one buyer, pay-now and instalment, end to end on live Paystack.
-5. Before any outside partner: the partner API in
+4. Hubtel approves "Ejua" as a sender ID; then set `HUBTEL_SENDER_ID=Ejua` (#166).
+5. A lawyer reviews the three drafts (#168), working from `LEGAL_REVIEW_NOTES` in
+   `apps/api/src/legal/documents.ts`, and Nesisoft registers with the Data Protection Commission.
+   Then the documents are marked in force.
+6. Decide §6 item 15 for the pilot: as things stand, a pilot buyer whose account is new cannot pay
+   in instalments.
+7. An EAS build, tried on a real phone — seller signup especially, the one screen that runs zod at
+   runtime since the move to zod 4 (#163).
+8. Pilot: one merchant, one buyer, pay-now and instalment, end to end on live Paystack.
+9. Before any outside partner: the partner API in
    [`partner-integration.md`](./partner-integration.md) §3.
