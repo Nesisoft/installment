@@ -3119,6 +3119,36 @@
         ]
       }
     },
+    "/storefront/legal/{document}": {
+      "get": {
+        "description": "`status` is `draft` until a lawyer has checked the wording; the apps say so above it.",
+        "operationId": "LegalController_document",
+        "parameters": [
+          {
+            "name": "document",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": [
+                "privacy",
+                "shopper-terms",
+                "seller-terms"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "The shopper terms, seller terms or privacy policy, for the legal screens",
+        "tags": [
+          "storefront"
+        ]
+      }
+    },
     "/admin/customers": {
       "post": {
         "operationId": "CustomersController_register",

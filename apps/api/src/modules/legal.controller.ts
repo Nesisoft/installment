@@ -1,8 +1,8 @@
 import { Controller, Get, NotFoundException, Param } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
-import { LEGAL_DOCUMENTS, type LegalDocument, type LegalDocumentId } from '@installment/api-types';
+import type { LegalDocument, LegalDocumentId } from '@installment/api-types';
 import { Public } from '../auth/decorators';
-import { LEGAL_TEXT } from '../legal/documents';
+import { LEGAL_DOCUMENT_IDS, LEGAL_TEXT } from '../legal/documents';
 
 /**
  * The shopper terms, the seller terms and the privacy policy, for the apps'
@@ -24,7 +24,7 @@ export class LegalController {
     description:
       '`status` is `draft` until a lawyer has checked the wording; the apps say so above it.',
   })
-  @ApiParam({ name: 'document', enum: LEGAL_DOCUMENTS })
+  @ApiParam({ name: 'document', enum: LEGAL_DOCUMENT_IDS })
   document(@Param('document') document: string): LegalDocument {
     if (!isLegalDocumentId(document)) {
       throw new NotFoundException(`There is no legal document called "${document}".`);
@@ -34,5 +34,5 @@ export class LegalController {
 }
 
 function isLegalDocumentId(value: string): value is LegalDocumentId {
-  return (LEGAL_DOCUMENTS as readonly string[]).includes(value);
+  return (LEGAL_DOCUMENT_IDS as readonly string[]).includes(value);
 }

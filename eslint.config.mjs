@@ -35,6 +35,29 @@ export default tseslint.config(
     },
   },
   {
+    // api-types ships TypeScript source (its `main` is src/index.ts). The apps'
+    // bundlers compile it, but the compiled API runs on Node, which cannot load
+    // it: a value imported from it crashes the API at start-up, and the unit
+    // tests (which compile TypeScript) never notice. Types only, there.
+    files: ['apps/api/src/**/*.ts'],
+    ignores: ['apps/api/src/**/*.spec.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@installment/api-types',
+              allowTypeImports: true,
+              message:
+                'The compiled API cannot load api-types at runtime (it ships TypeScript source). Import types only.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // Metro and Babel load these config files through Node's CommonJS require
     // before any bundler is involved, so they cannot be ESM and cannot use
     // `import`. The rule is right everywhere else in the workspace.

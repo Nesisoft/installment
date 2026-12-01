@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LEGAL_DOCUMENTS, type LegalDocument } from '@installment/api-types';
-import { LEGAL_REVIEW_NOTES, LEGAL_TEXT } from './documents';
+import { LEGAL_DOCUMENT_IDS, LEGAL_REVIEW_NOTES, LEGAL_TEXT } from './documents';
 
 /** Every string a reader sees, with where it is. */
 function texts(doc: LegalDocument): { where: string; text: string }[] {
@@ -17,6 +17,10 @@ function texts(doc: LegalDocument): { where: string; text: string }[] {
   }
   return out;
 }
+
+it('serves exactly the documents api-types lists', () => {
+  expect([...LEGAL_DOCUMENT_IDS].sort()).toEqual([...LEGAL_DOCUMENTS].sort());
+});
 
 describe.each(LEGAL_DOCUMENTS)('the %s wording', (id) => {
   const doc = LEGAL_TEXT[id];

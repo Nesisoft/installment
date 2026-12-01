@@ -517,6 +517,14 @@ export const LEGAL_TEXT: Record<LegalDocumentId, LegalDocument> = {
 };
 
 /**
+ * The served ids, from the wording itself. Not `LEGAL_DOCUMENTS` from
+ * api-types: that package ships TypeScript source, so the compiled API can
+ * import only its types (see eslint.config.mjs). documents.spec.ts checks the
+ * two lists agree.
+ */
+export const LEGAL_DOCUMENT_IDS = Object.keys(LEGAL_TEXT) as LegalDocumentId[];
+
+/**
  * What a lawyer must settle before each document can be in force. Kept here,
  * beside the wording, and never served. documents.spec.ts refuses
  * `status: 'in_force'` while a document still has notes.
