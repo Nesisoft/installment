@@ -202,7 +202,7 @@ INSERT INTO products (
   'bbbbbbbb-bbbb-bbbb-bbbb-000000000001',
   'dddddddd-dddd-dddd-dddd-00000000c001',
   'Demo Smartphone X',
-  'A demo phone for testing the installment checkout flow.',
+  'A demo phone for testing the instalment checkout flow.',
   'active',
   120000
 )

@@ -17,7 +17,7 @@ export function PlanLookupPage() {
     <div className="space-y-6">
       <PageHeader
         title="Plan operations"
-        description="Look up a customer plan to view its schedule, record manual payments, refund installments, or write it off."
+        description="Look up a customer plan to view its schedule, record manual payments, refund instalments, or write it off."
       />
       <Card className="max-w-xl">
         <CardContent className="pt-6">

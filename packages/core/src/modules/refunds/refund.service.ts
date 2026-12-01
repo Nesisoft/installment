@@ -431,7 +431,7 @@ export class RefundService {
         transaction: row.provider_transaction_reference!,
         amount: row.amount_pesewas,
         currency: 'GHS',
-        merchant_note: `Refund for installment ${row.schedule_id}`,
+        merchant_note: `Refund for instalment ${row.schedule_id}`,
       });
       status = (res.data?.status ?? '').toLowerCase();
       providerRefundId = res.data?.id !== undefined ? String(res.data.id) : undefined;

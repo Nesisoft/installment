@@ -221,7 +221,7 @@ function EditorForm({ template }: { template?: PlanTemplate }) {
                   ))}
                 </select>
               </Field>
-              <Field label="Installments" hint={isEdit ? 'Fixed after creation' : undefined}>
+              <Field label="Instalments" hint={isEdit ? 'Fixed after creation' : undefined}>
                 <Input
                   type="number"
                   min={1}

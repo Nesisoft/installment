@@ -23,7 +23,7 @@ export class PlanAlreadyActiveError extends Error {
 
 export class ScheduleNotFoundError extends Error {
   constructor(id: string) {
-    super(`Installment schedule ${id} not found`);
+    super(`Instalment schedule ${id} not found`);
     this.name = 'ScheduleNotFoundError';
   }
 }
@@ -39,7 +39,7 @@ export class ScheduleConcurrencyError extends Error {
 /** The installment is already paid or in a terminal state, so it can't be paid. */
 export class InstallmentNotPayableError extends Error {
   constructor(id: string, status: string) {
-    super(`Installment ${id} cannot be paid from status "${status}"`);
+    super(`Instalment ${id} cannot be paid from status "${status}"`);
     this.name = 'InstallmentNotPayableError';
   }
 }
@@ -47,7 +47,7 @@ export class InstallmentNotPayableError extends Error {
 /** A receipt only exists for a paid installment. */
 export class ReceiptNotAvailableError extends Error {
   constructor(id: string, status: string) {
-    super(`Installment ${id} has no receipt (status "${status}", not paid)`);
+    super(`Instalment ${id} has no receipt (status "${status}", not paid)`);
     this.name = 'ReceiptNotAvailableError';
   }
 }
@@ -71,7 +71,7 @@ export class PlanDefaultError extends Error {
 export class InstallmentRefundNotForgivableError extends Error {
   constructor(scheduleId: string, creditedPesewas: number, refundPesewas: number) {
     super(
-      `Installment ${scheduleId} cannot be refunded and forgiven: the seller has been credited ` +
+      `Instalment ${scheduleId} cannot be refunded and forgiven: the seller has been credited ` +
         `${creditedPesewas} pesewas on this plan, less than the ${refundPesewas} being refunded. ` +
         `Refund and re-collect it instead.`,
     );

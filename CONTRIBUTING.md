@@ -127,3 +127,12 @@ table has an immutability trigger, so expect audit rows whose `entity_id` no lon
 Money is **always integer pesewas** (GHS × 100) in a `*_pesewas` field, and formatting happens once
 at the edge. Timestamps cross the wire as ISO-8601 strings — see the parsing trap documented in
 `apps/customer-mobile/src/lib/dates.ts` before you call `new Date()` on one.
+
+## Spelling in copy
+
+Anything a person reads — app and console text, texts and push notifications, receipts, statements,
+error messages — spells it **instalment**, the British spelling used in Ghana. Code keeps the
+American spelling it was written with: identifiers, table and column names, enum values like
+`payment_type: 'installment'`, API paths, metric names and the `@installment/*` packages. Don't
+rename those to match; the mismatch is deliberate. Developer-facing text that names one of those
+values (a validation message about `payment_type`, a test title, a log line) can follow the code.
